@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>المالية</title>
+    <link href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Cairo', sans-serif;
+            background: linear-gradient(to right, #141E30, #243B55);
+            color: #fff;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        header {
+            font-size: 2.5em;
+            margin-bottom: 30px;
+            color: #4dabf7;
+            position: relative;
+            width: 100%;
+            text-align: center;
+        }
+        #homeIcon {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            font-size: 45px;
+            color: #ff6f61;
+            cursor: pointer;
+            transition: transform 0.3s ease;
+        }
+        #homeIcon:hover { transform: scale(1.2); }
+        
+        .dashboard {
+            display: flex;
+            gap: 30px;
+            flex-wrap: wrap;
+            justify-content: center;
+            width: 100%;
+            max-width: 800px;
+            margin-bottom: 30px;
+        }
+        .metric-card {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 25px;
+            border-radius: 15px;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+            flex: 1 1 300px;
+            min-width: 300px;
+            text-align: center;
+            border-right: 5px solid #4dabf7;
+            transition: all 0.3s ease;
+        }
+        .metric-card h3 { margin-top: 0; font-size: 1.5em; color: #f0f4f8; }
+        .metric-card .value { font-size: 2.5em; font-weight: bold; color: #28a745; display: block; margin-top: 10px; }
+        #dispensedCost .value { color: #ffa500; }
+        #annualIncomingValue { color: #4dabf7; }
+        #annualDispensedCostValue { color: #ff6f61; }
+
+        .action-buttons {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 1000px;
+        }
+        button {
+            padding: 10px 15px;
+            font-size: 14px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+            background-color: #007bff;
+            color: #fff;
+        }
+        #clearTableBtn { background-color: #dc3545; }
+        #printBtn { background-color: #17a2b8; }
+        #savePNGBtn { background-color: #28a745; }
+        #importExcelBtn { background-color: #ffc107; color: #333; }
+        #downloadAnnualExcelBtn { background-color: #17a2b8; }
+        
+        /* -------------------- Table Styles -------------------- */
+        .table-section { margin-top: 40px; width: 100%; max-width: 1200px; text-align: center; } 
+        .table-section h2 { font-size: 2em; color: #f0f4f8; margin-bottom: 20px; }
+
+        .table-container { overflow-x: auto; width: 100%; display: flex; justify-content: center; }
+        table {
+            border-collapse: collapse;
+            background-color: #fff;
+            color: #333;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            min-width: 100%;
+        }
+        th, td {
+            padding: 10px 8px; 
+            border: 1px solid #ddd;
+            text-align: center;
+            white-space: nowrap;
+        }
+        th { background-color: #4dabf7; color: white; font-size: 1.1em; }
+        td[contenteditable="true"] { background-color: #e8f5e9; cursor: text; font-weight: bold; }
+        tr.unified-purchase-row { background-color: #d1e7dd; }
+        
+        #annualTable th.month-header { background-color: #4dabf7; font-size: 1.2em; }
+        #annualTable thead tr:nth-child(2) th { background-color: #007bff; font-size: 0.9em; padding: 5px; }
+        
+        .transfer-controls {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            justify-content: center;
+            margin-top: 15px;
+            flex-wrap: wrap; 
+        }
+        .transfer-controls select { padding: 8px 12px; border-radius: 5px; border: 1px solid #ccc; font-size: 14px; }
+        
+        @media print {
+            body * { visibility:hidden; }
+            .table-section * { visibility:visible; }
+            .table-section { position:absolute; left:0; top:0; width:100%; max-width: none; }
+            table { border-radius: 0; box-shadow: none; background-color: #fff; }
+            th, td { border: 1px solid #000; color: #000; background-color: #fff !important; }
+            th { background-color: #ccc !important; color: #000; }
+            #manualInputTable th:nth-child(1), #manualInputTable td:nth-child(1) { display: none; }
+        }
+    </style>
+</head>
+<body>
+
+<header>
+    التحليل المالي <i class='bx bx-money' style="color: #28a745;"></i>
+    <i id="homeIcon" class='bx bxs-home' onclick="goHome()"></i>
+</header>
+
+<div class="dashboard">
+    <div class="metric-card" id="incomingCost">
+        <h3>اجمالي الوارد الشهري</h3>
+        <span class="value" id="incomingValue">0.00 جنيه</span>
+    </div>
+    <div class="metric-card" id="dispensedCost">
+        <h3>المنصرف الإجمالي (الشهري)</h3>
+        <span class="value" id="dispensedCostValue">0.00 جنيه</span>
+    </div>
+</div>
+
+<div class="action-buttons">
+    <button onclick="addRow(true)">إضافة صف جديد</button>
+    <button id="toggleFilterBtn" onclick="toggleUnifiedPurchaseFilter()">إظهار الشراء الموحد فقط</button>
+    <button id="downloadExcelBtn" onclick="downloadXLSX()">تحميل Excel</button>
+    <button id="importExcelBtn" onclick="document.getElementById('excelFileInput').click()">استيراد Excel</button>
+    <button id="savePNGBtn" onclick="savePNG()">حفظ كصورة</button>
+    <button id="printBtn" onclick="printPage()">طباعة</button>
+    <button id="clearTableBtn" onclick="clearTable()">مسح الجدول</button>
+</div>
+
+<input type="file" id="excelFileInput" accept=".xlsx, .xls" style="display: none;" onchange="importFromExcel(event)">
+
+<div class="table-section">
+    <h2>المدخلات اليدوية</h2>
+    <div class="table-container" id="tableContainer">
+        <table id="manualInputTable">
+            <thead>
+                <tr>
+                    <th>شراء موحد</th>
+                    <th>الوارد</th>
+                    <th>المنصرف</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="table-section">
+    <h2>الوارد والمنصرف السنوي</h2>
+    
+    <div class="transfer-controls">
+        <button onclick="exportManualToAnnual()">تصدير إلى السنوي</button>
+        <select id="exportMonthSelect"></select>
+        <button id="downloadAnnualExcelBtn" onclick="downloadAnnualXLSX()">تحميل Excel السنوي</button>
+        <button id="clearAnnualTableBtn" onclick="clearAnnualTable()" style="background-color: #dc3545;">حذف الجدول السنوي</button>
+    </div>
+    
+    <div class="table-container">
+        <table id="annualTable">
+            <thead>
+                <tr>
+                    </tr>
+                <tr>
+                    </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<div class="dashboard" style="margin-top: 30px;">
+    <div class="metric-card">
+        <h3>اجمالي الوارد السنوي</h3>
+        <span class="value" id="annualIncomingValue">0.00 جنيه</span>
+    </div>
+    <div class="metric-card">
+        <h3>اجمالي المنصرف السنوي</h3>
+        <span class="value" id="annualDispensedCostValue">0.00 جنيه</span>
+    </div>
+</div>
+
+<footer>Powered by: Abdelaziz Mohammed</footer>
+
+<script>
+// =========================================================================
+// 🌟 الإعدادات والتخزين
+// =========================================================================
+
+const urlParams = new URLSearchParams(window.location.search);
+const BOOK_ID = urlParams.get('book') || 'A';
+const DATA_KEY = 'financeManualData_' + BOOK_ID; 
+const ANNUAL_DATA_KEY = 'financeAnnualData_' + BOOK_ID;
+
+// 🌟 أسماء الشهور بالأرقام (7: يوليو حتى 6: يونيو)
+const MONTHS = ['7', '8', '9', '10', '11', '12', '1', '2', '3', '4', '5', '6'];
+
+const manualTableBody = document.querySelector("#manualInputTable tbody");
+const incomingValueSpan = document.getElementById('incomingValue');
+const dispensedCostValueSpan = document.getElementById('dispensedCostValue');
+const toggleFilterBtn = document.getElementById('toggleFilterBtn');
+
+const annualTableBody = document.querySelector("#annualTable tbody");
+const annualTableHead = document.querySelector("#annualTable thead");
+const annualIncomingValueSpan = document.getElementById('annualIncomingValue');
+const annualDispensedCostValueSpan = document.getElementById('annualDispensedCostValue');
+const exportMonthSelect = document.getElementById('exportMonthSelect');
+
+let isFilterActive = false;
+let annualData = {}; 
+
+function goHome(){ window.location.href="HOME.html"; }
+function loadAllData() {
+    loadManualTable();
+    initAnnualSection();
+}
+
+// =========================================================================
+// 🌟 الوظائف الشهرية (الجدول اليدوي العلوي)
+// =========================================================================
+
+function updateTotals() {
+    let totalIncoming = 0;
+    let totalDispensed = 0;
+    const dataToSave = [];
+
+    manualTableBody.querySelectorAll('tr').forEach((tr) => {
+        const checkbox = tr.cells[0].querySelector('input[type="checkbox"]');
+        const incomingCell = tr.cells[1];
+        const dispensedCell = tr.cells[2];
+
+        const incoming = parseFloat(incomingCell.innerText.replace(/[^\d.]/g, '').trim()) || 0;
+        const dispensed = parseFloat(dispensedCell.innerText.replace(/[^\d.]/g, '').trim()) || 0;
+
+        totalDispensed += dispensed;
+
+        const shouldBeIncludedInDisplay = !isFilterActive || (isFilterActive && checkbox.checked);
+        if (shouldBeIncludedInDisplay) {
+            totalIncoming += incoming;
+        }
+
+        dataToSave.push({ 
+            isUnified: checkbox.checked, 
+            incoming: incomingCell.innerText.trim(), 
+            dispensed: dispensedCell.innerText.trim()
+        });
+
+        if (checkbox.checked) {
+            tr.classList.add('unified-purchase-row');
+        } else {
+            tr.classList.remove('unified-purchase-row');
+        }
+    });
+
+    incomingValueSpan.innerText = totalIncoming.toFixed(2) + ' جنيه';
+    dispensedCostValueSpan.innerText = totalDispensed.toFixed(2) + ' جنيه';
+    
+    localStorage.setItem(DATA_KEY, JSON.stringify(dataToSave));
+}
+
+function createRow(isUnified = false, incoming = '', dispensed = '') {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+        <td><input type="checkbox" ${isUnified ? 'checked' : ''} onchange="updateTotals()"></td>
+        <td contenteditable="true" data-col="incoming">${incoming}</td>
+        <td contenteditable="true" data-col="dispensed">${dispensed}</td>
+    `;
+    if (isUnified) {
+        tr.classList.add('unified-purchase-row');
+    }
+    return tr;
+}
+function loadManualTable() {
+    manualTableBody.innerHTML = '';
+    let financeData = JSON.parse(localStorage.getItem(DATA_KEY)) || [];
+
+    if (financeData.length === 0) {
+        addRow(false);
+    } else {
+        financeData.forEach(item => {
+            manualTableBody.appendChild(createRow(item.isUnified, item.incoming, item.dispensed));
+        });
+    }
+    updateTotals();
+}
+function addRow(focus = true) {
+    const newRow = createRow();
+    manualTableBody.appendChild(newRow);
+    if (focus) {
+        newRow.cells[1].focus();
+    }
+}
+function clearTable() {
+    if (!confirm("هل أنت متأكد من مسح جميع بيانات الجدول؟")) return;
+    if (!confirm("التأكيد الثاني: سيتم مسح جميع بيانات الوارد والمنصرف.")) return;
+    
+    localStorage.removeItem(DATA_KEY);
+    isFilterActive = false;
+    toggleFilterBtn.innerText = 'إظهار الشراء الموحد فقط';
+    loadManualTable();
+}
+function toggleUnifiedPurchaseFilter() {
+    isFilterActive = !isFilterActive;
+    
+    if (isFilterActive) {
+        toggleFilterBtn.innerText = 'إظهار جميع الوارد';
+    } else {
+        toggleFilterBtn.innerText = 'إظهار الشراء الموحد فقط';
+    }
+    
+    manualTableBody.querySelectorAll('tr').forEach(tr => {
+        const checkbox = tr.cells[0].querySelector('input[type="checkbox"]');
+        
+        if (isFilterActive && !checkbox.checked) {
+            tr.style.display = 'none';
+        } else {
+            tr.style.display = 'table-row';
+        }
+    });
+
+    updateTotals();
+}
+
+
+// =========================================================================
+// 🌟 الوظائف السنوية (الجدول السفلي)
+// =========================================================================
+
+function initAnnualSection() {
+    annualData = JSON.parse(localStorage.getItem(ANNUAL_DATA_KEY)) || {};
+    MONTHS.forEach(month => {
+        if (!annualData[month]) {
+            annualData[month] = { incoming: 0, dispensed: 0, rows: [] }; 
+        }
+    });
+
+    exportMonthSelect.innerHTML = MONTHS.map(month => `<option value="${month}">شهر ${month}</option>`).join('');
+    
+    buildAnnualTable();
+    updateAnnualTotals();
+}
+
+function buildAnnualTable() {
+    let monthHeaderRow = '<tr>';
+    let subHeaderRow = '<tr>';
+
+    MONTHS.forEach(month => {
+        monthHeaderRow += `<th colspan="2" class="month-header">شهر ${month}</th>`;
+        subHeaderRow += `<th>وارد</th><th>منصرف</th>`;
+    });
+
+    monthHeaderRow += '</tr>';
+    subHeaderRow += '</tr>';
+
+    annualTableHead.innerHTML = monthHeaderRow + subHeaderRow;
+    
+    annualTableBody.innerHTML = '';
+    const dataRow = document.createElement('tr');
+    
+    MONTHS.forEach(month => {
+        const data = annualData[month] || { incoming: 0, dispensed: 0 };
+        const incomingVal = parseFloat(data.incoming) || 0;
+        const dispensedVal = parseFloat(data.dispensed) || 0;
+        
+        // عرض الخلية فارغة إذا كانت القيمة صفر
+        dataRow.innerHTML += `
+            <td contenteditable="true" data-month="${month}" data-type="incoming">${incomingVal > 0 ? incomingVal.toFixed(2) : ''}</td>
+            <td contenteditable="true" data-month="${month}" data-type="dispensed">${dispensedVal > 0 ? dispensedVal.toFixed(2) : ''}</td>
+        `;
+    });
+    annualTableBody.appendChild(dataRow);
+}
+
+function handleAnnualTableInput(e) {
+    const td = e.target;
+    if (td.tagName !== 'TD' || td.contentEditable !== 'true') return;
+
+    const month = td.dataset.month;
+    const type = td.dataset.type;
+    const value = parseFloat(td.innerText.replace(/[^\d.]/g, '').trim()) || 0;
+    
+    annualData[month][type] = value;
+    annualData[month].rows = []; 
+    localStorage.setItem(ANNUAL_DATA_KEY, JSON.stringify(annualData));
+    
+    // عرض الخلية فارغة إذا كانت القيمة صفر
+    td.innerText = value > 0 ? value.toFixed(2) : '';
+    updateAnnualTotals();
+}
+
+function updateAnnualTotals() {
+    let totalAnnualIncoming = 0;
+    let totalAnnualDispensed = 0;
+
+    Object.values(annualData).forEach(data => {
+        totalAnnualIncoming += parseFloat(data.incoming) || 0;
+        totalAnnualDispensed += parseFloat(data.dispensed) || 0;
+    });
+
+    annualIncomingValueSpan.innerText = totalAnnualIncoming.toFixed(2) + ' جنيه';
+    annualDispensedCostValueSpan.innerText = totalAnnualDispensed.toFixed(2) + ' جنيه';
+}
+
+// 🌟 الوظيفة المعدلة للتصدير مع رسالة التأكيد
+function exportManualToAnnual() {
+    const selectedMonth = exportMonthSelect.value;
+    if (!selectedMonth) {
+        alert("الرجاء اختيار الشهر أولاً.");
+        return;
+    }
+
+    // 🌟 1. التحقق من وجود بيانات سابقة وإظهار رسالة التأكيد
+    const existingData = annualData[selectedMonth];
+    const hasExistingData = existingData && (existingData.incoming > 0 || existingData.dispensed > 0 || existingData.rows.length > 0);
+
+    if (hasExistingData) {
+        const incomingAmount = (existingData.incoming || 0).toFixed(2);
+        const confirmReplace = confirm(`شهر ${selectedMonth} يحتوي بالفعل على بيانات (بإجمالي وارد ${incomingAmount} جنيه). هل تريد استبدال البيانات الحالية بالبيانات الجديدة؟`);
+        if (!confirmReplace) {
+            alert("❌ تم إلغاء عملية التصدير.");
+            return; // إلغاء العملية
+        }
+    }
+
+    // 2. جلب البيانات الخام من الجدول اليدوي (DATA_KEY)
+    const rawManualData = JSON.parse(localStorage.getItem(DATA_KEY)) || [];
+    
+    // 3. حساب المجاميع من البيانات الخام لتحديث خلايا الملخص
+    let currentIncoming = 0;
+    let currentDispensed = 0;
+    
+    rawManualData.forEach(item => {
+        currentIncoming += parseFloat(item.incoming.replace(/[^\d.]/g, '')) || 0;
+        currentDispensed += parseFloat(item.dispensed.replace(/[^\d.]/g, '')) || 0;
+    });
+
+    if (currentIncoming === 0 && currentDispensed === 0) {
+        if (!confirm(`هل أنت متأكد من تصدير بيانات فارغة لشهر ${selectedMonth}؟`)) return;
+    }
+
+    // 4. تخزين التفاصيل (rows) والمجاميع في annualData
+    annualData[selectedMonth].incoming = currentIncoming;
+    annualData[selectedMonth].dispensed = currentDispensed;
+    annualData[selectedMonth].rows = rawManualData; // تخزين جميع الصفوف بالتفصيل
+
+    localStorage.setItem(ANNUAL_DATA_KEY, JSON.stringify(annualData));
+
+    buildAnnualTable(); 
+    updateAnnualTotals();
+    
+    alert(`✅ تم تصدير بيانات ${rawManualData.length} صف وإجمالي وارد (${currentIncoming.toFixed(2)} جنيه) إلى شهر ${selectedMonth} بنجاح.${hasExistingData ? ' (تم استبدال البيانات القديمة)' : ''}`);
+}
+
+// وظيفة حذف الجدول السنوي (3 تأكيدات)
+function clearAnnualTable() {
+    if (!confirm("هل أنت متأكد من مسح جميع بيانات الجدول السنوي؟")) return;
+    if (!confirm("التأكيد الثاني: سيتم مسح جميع بيانات الوارد والمنصرف السنوية.")) return;
+    if (!confirm("التأكيد الأخير: لا يمكن التراجع عن هذا الإجراء! هل تريد المتابعة؟")) return;
+    
+    localStorage.removeItem(ANNUAL_DATA_KEY);
+    annualData = {}; 
+    initAnnualSection(); 
+    
+    alert("✅ تم مسح بيانات الجدول السنوي بالكامل بنجاح.");
+}
+
+
+// =========================================================================
+// 🌟 وظائف الطباعة والتصدير
+// =========================================================================
+
+function printPage(){ window.print(); }
+function savePNG(){
+    const tablesContainer = document.getElementById('tableContainer').parentElement; 
+    html2canvas(tablesContainer).then(canvas=>{
+        const link=document.createElement('a');
+        link.href=canvas.toDataURL('image/png');
+        link.download='البيانات_المالية_اليدوية.png';
+        link.click();
+    });
+}
+
+function downloadXLSX() {
+    const wb = XLSX.utils.book_new();
+    const rawData = JSON.parse(localStorage.getItem(DATA_KEY)) || [];
+
+    const manualSummary = [
+        ['اجمالي الوارد الشهري:', incomingValueSpan.innerText],
+        ['المنصرف الإجمالي (الشهري):', dispensedCostValueSpan.innerText],
+        ['', ''], 
+        ['شراء موحد', 'الوارد (جنيه)', 'المنصرف (جنيه)'],
+    ];
+    
+    const manualDetails = rawData.map(item => [
+        item.isUnified ? 'نعم' : 'لا',
+        item.incoming,
+        item.dispensed
+    ]);
+
+    const manualAOA = manualSummary.concat(manualDetails);
+    const ws1 = XLSX.utils.aoa_to_sheet(manualAOA);
+    XLSX.utils.book_append_sheet(wb, ws1, "المدخلات اليدوية");
+
+    XLSX.writeFile(wb, "البيانات_المالية_اليدوية.xlsx");
+}
+
+function importFromExcel(event) {
+    const file = event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = function(e) {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[sheetName];
+        const json = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+        
+        if (json.length < 5) { 
+             alert("الملف فارغ أو صيغته غير متوقعة!");
+            return;
+        }
+
+        localStorage.removeItem(DATA_KEY);
+        manualTableBody.innerHTML = '';
+
+        const startIndex = 4; 
+        const importedData = [];
+
+        for (let i = startIndex; i < json.length; i++) {
+            const row = json[i];
+            const isUnified = (String(row[0] || 'لا').trim().toLowerCase() === 'نعم');
+            const incoming = String(row[1] || 0).trim();
+            const dispensed = String(row[2] || 0).trim();
+            
+            importedData.push(createRow(isUnified, incoming, dispensed));
+        }
+
+        importedData.forEach(row => manualTableBody.appendChild(row));
+        updateTotals();
+        alert("تم استيراد البيانات بنجاح!");
+    };
+    reader.readAsArrayBuffer(file);
+}
+
+function downloadAnnualXLSX() {
+    const wb = XLSX.utils.book_new();
+
+    // 1. Annual Summary Table (الملخص السنوي)
+    const ws1 = XLSX.utils.aoa_to_sheet([
+        ['اجمالي الوارد السنوي:', annualIncomingValueSpan.innerText],
+        ['اجمالي المنصرف السنوي:', annualDispensedCostValueSpan.innerText],
+        ['', ''], 
+    ]);
+    
+    const annualHeader = [''];
+    MONTHS.forEach(m => {
+        annualHeader.push(`شهر ${m} (وارد)`);
+        annualHeader.push(`شهر ${m} (منصرف)`);
+    });
+
+    const annualRowData = [''];
+    MONTHS.forEach(m => {
+        annualRowData.push((annualData[m].incoming || 0).toFixed(2)); 
+        annualRowData.push((annualData[m].dispensed || 0).toFixed(2));
+    });
+
+    XLSX.utils.sheet_add_aoa(ws1, [annualHeader, annualRowData], { origin: -1 }); 
+    XLSX.utils.book_append_sheet(wb, ws1, "الملخص السنوي");
+
+
+    // 2. Detailed Monthly Breakdown (التفاصيل السنوية) - تعرض الصفوف المصدرة
+    let detailAOA = [];
+    detailAOA.push(['البيانات التفصيلية المصدرة شهريا']);
+
+    MONTHS.forEach(month => {
+        const monthData = annualData[month].rows; 
+        if (monthData && monthData.length > 0) {
+            detailAOA.push(['', '', '', '', '']); 
+            detailAOA.push([`شهر ${month} (اجمالي الوارد: ${annualData[month].incoming.toFixed(2)} جنيه)`, '', '', '', '']);
+            detailAOA.push(['شراء موحد', 'الوارد (جنيه)', 'المنصرف (جنيه)']);
+            monthData.forEach(row => {
+                detailAOA.push([
+                    row.isUnified ? 'نعم' : 'لا',
+                    row.incoming,
+                    row.dispensed
+                ]);
+            });
+        }
+    });
+
+    const ws2 = XLSX.utils.aoa_to_sheet(detailAOA);
+    XLSX.utils.book_append_sheet(wb, ws2, "التفاصيل السنوية");
+    
+    XLSX.writeFile(wb, "البيانات_المالية_السنوية.xlsx");
+}
+
+
+// =========================================================================
+// 🌟 معالجات أحداث التنقل
+// =========================================================================
+
+manualTableBody.addEventListener('input', (e) => {
+    if (e.target.tagName === 'TD' && e.target.contentEditable === 'true') {
+        updateTotals();
+    }
+});
+
+annualTableBody.addEventListener('input', handleAnnualTableInput);
+
+document.addEventListener('keydown', (e) => {
+    const activeCell = document.activeElement;
+    const isManualTable = activeCell.closest('#manualInputTable');
+    const isAnnualTable = activeCell.closest('#annualTable');
+    
+    if (!isManualTable && !isAnnualTable) return;
+    if (activeCell.tagName !== 'TD' || activeCell.contentEditable !== 'true') return;
+
+    const currentRow = activeCell.closest('tr');
+    const currentColIndex = Array.from(currentRow.cells).indexOf(activeCell);
+
+    let targetRow, targetCell;
+
+    if (e.key === 'Enter' || e.key === 'ArrowDown') {
+        e.preventDefault();
+        targetRow = currentRow.nextElementSibling;
+        
+        if (e.key === 'Enter' && isManualTable && !targetRow) {
+            addRow(true);
+            return;
+        }
+        
+        if (targetRow) {
+            targetCell = targetRow.cells[currentColIndex];
+        }
+    } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        targetRow = currentRow.previousElementSibling;
+        if (targetRow) {
+            targetCell = targetRow.cells[currentColIndex];
+        }
+    } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        targetCell = activeCell.previousElementSibling; 
+        if (isManualTable && targetCell && targetCell.tagName === 'TD' && targetCell.querySelector('input[type="checkbox"]')) {
+             targetCell = targetCell.previousElementSibling; 
+        }
+    } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        targetCell = activeCell.nextElementSibling; 
+    }
+
+    if (targetCell && targetCell.contentEditable === 'true') {
+        targetCell.focus();
+    }
+});
+
+
+window.onload = loadAllData;
+</script>
+
+<script src="https://unpkg.com/boxicons@2.1.4/dist/boxicons.js"></script>
+</body>
+</html>

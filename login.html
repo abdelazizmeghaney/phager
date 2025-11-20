@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>تسجيل الدخول - احترافي</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css">
+    
+    <style>
+        /* --- متغيرات CSS الأساسية --- */
+        :root {
+            --primary-color: #00bcd4;
+            --secondary-color: #ff6f61; /* للخطأ */
+            --success-color: #4CAF50;
+            --background-dark: #0f172a;
+            --card-bg: #1e293b;
+            --text-light: #e2e8f0;
+            --input-border: #334155;
+            --button-hover: #009aa8;
+            --link-color: #4ac9e3;
+            --focus-shadow: 0 0 8px rgba(0, 188, 212, 0.7);
+        }
+
+        /* --- الأنماط العامة والخلفية المتحركة --- */
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: 'Cairo', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(-45deg, #0f172a, #1e293b, #0f172a, #1e293b);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            color: var(--text-light);
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        /* تأثير اهتزاز (Shake) للخطأ */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+
+        /* --- حاوية تسجيل الدخول (Login Container) --- */
+        .login-container {
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6);
+            width: 380px;
+            text-align: center;
+            transition: all 0.4s ease-in-out;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* --- رأس النموذج (Header) --- */
+        .header {
+            margin-bottom: 30px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .header h2 {
+            color: var(--primary-color);
+            font-weight: 700;
+            font-size: 1.8em;
+            margin-top: 5px;
+        }
+
+        .header-icon {
+            font-size: 3em;
+            color: var(--primary-color);
+            margin-bottom: 5px;
+            animation: pulse 2s infinite; /* تأثير النبض */
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 0.8; }
+            50% { transform: scale(1.05); opacity: 1; }
+            100% { transform: scale(1); opacity: 0.8; }
+        }
+
+        /* --- مجموعات الإدخال (Input Groups) --- */
+        .input-group {
+            margin-bottom: 25px;
+            text-align: right;
+        }
+
+        .input-field {
+            position: relative;
+        }
+
+        .input-field input {
+            width: 100%;
+            padding: 12px 40px 12px 40px; /* مساحة للأيقونات اليمين واليسار */
+            border: 2px solid var(--input-border);
+            border-radius: 10px;
+            background: #24344b;
+            color: var(--text-light);
+            font-size: 1em;
+            box-sizing: border-box;
+            transition: border-color 0.3s, box-shadow 0.3s;
+            text-align: right;
+            font-family: 'Cairo', sans-serif;
+        }
+
+        .input-field input:focus {
+            border-color: var(--primary-color);
+            outline: none;
+            box-shadow: var(--focus-shadow);
+        }
+
+        /* الأيقونات اليمين (رمز الحقل) */
+        .input-field .icon-right {
+            position: absolute;
+            right: 15px; 
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--primary-color);
+            font-size: 1.1em;
+            pointer-events: none;
+        }
+
+        /* الأيقونات اليسار (زر الرؤية) */
+        .input-field .icon-left {
+            position: absolute;
+            left: 15px; 
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--link-color);
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+
+        .input-field .icon-left:hover {
+            color: var(--button-hover) !important;
+        }
+
+        /* أيقونات التحقق (Validation Icons) */
+        .validation-icon {
+            position: absolute;
+            left: 45px; /* بجوار أيقونة الـ Toggle */
+            top: 50%;
+            transform: translateY(-50%);
+            font-size: 1.1em;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .input-field.valid input {
+            border-color: var(--success-color);
+        }
+        .input-field.valid .validation-icon.success {
+            opacity: 1;
+            color: var(--success-color);
+        }
+
+        .input-field.invalid input {
+            border-color: var(--secondary-color);
+            animation: shake 0.3s;
+        }
+        .input-field.invalid .validation-icon.error {
+            opacity: 1;
+            color: var(--secondary-color);
+        }
+
+        /* --- خيارات (تذكرني، نسيت كلمة المرور) --- */
+        .options-group {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 25px;
+            font-size: 0.9em;
+        }
+
+        .remember-me {
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        /* تخصيص مربع الاختيار (Checkbox) */
+        .remember-me input[type="checkbox"] {
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            appearance: none;
+            width: 18px;
+            height: 18px;
+            border: 2px solid var(--primary-color);
+            border-radius: 4px;
+            margin-right: 8px; 
+            margin-left: 0;
+            background-color: transparent;
+            position: relative;
+            cursor: pointer;
+            outline: none;
+            transition: background-color 0.2s, border-color 0.2s;
+        }
+
+        .remember-me input[type="checkbox"]:checked {
+            background-color: var(--primary-color);
+            border-color: var(--primary-color);
+        }
+
+        .remember-me input[type="checkbox"]:checked::after {
+            content: '\2713';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            color: var(--background-dark);
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .forgot-password a {
+            color: var(--link-color);
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .forgot-password a:hover {
+            color: var(--button-hover);
+            text-decoration: underline;
+        }
+
+        /* --- زر الإرسال (Submit Button) --- */
+        .submit-btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            background: var(--primary-color);
+            color: var(--background-dark);
+            font-size: 1.1em;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.3s, transform 0.1s, opacity 0.3s;
+            margin-top: 15px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+        }
+
+        .submit-btn:hover:not(:disabled) {
+            background: var(--button-hover);
+            transform: translateY(-1px);
+        }
+
+        .submit-btn:disabled {
+            cursor: not-allowed;
+            opacity: 0.8;
+        }
+
+        .submit-btn .spinner {
+            display: none;
+            font-size: 1.5em;
+        }
+
+        .submit-btn.loading .btn-text {
+            visibility: hidden;
+        }
+
+        .submit-btn.loading .spinner {
+            display: inline-block;
+            position: absolute;
+        }
+
+        /* --- رسالة الخطأ (Error Message) --- */
+        .error-message {
+            color: var(--secondary-color);
+            margin-top: 10px;
+            min-height: 20px;
+            font-size: 0.9em;
+            font-weight: 700;
+            opacity: 0; 
+            max-height: 0;
+            overflow: hidden;
+            transition: opacity 0.4s ease, max-height 0.4s ease;
+            text-align: center;
+        }
+
+        .error-message.show {
+            opacity: 1;
+            max-height: 50px;
+            margin-bottom: 10px;
+        }
+
+        /* --- أنماط الإشعارات (Toast Notifications) --- */
+        #toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            direction: rtl; /* للتوافق مع اللغة العربية */
+        }
+
+        .toast {
+            background-color: var(--success-color); /* لون النجاح الأخضر */
+            color: #fff;
+            padding: 15px 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+            margin-bottom: 10px;
+            opacity: 0;
+            visibility: hidden;
+            transform: translateX(100%);
+            transition: opacity 0.5s ease, transform 0.5s ease, visibility 0.5s ease;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+        }
+
+        .toast.show {
+            opacity: 1;
+            visibility: visible;
+            transform: translateX(0);
+        }
+
+        .toast i {
+            font-size: 1.2em;
+            margin-left: 10px;
+            color: #fff;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="login-container">
+        <div class="header">
+            <i class='bx bxs-shield-alt-2 header-icon'></i>
+            <h2>تسجيل الدخول الآمن</h2>
+        </div>
+        
+        <form id="loginForm" novalidate>
+            <div class="input-group">
+                <label for="username">اسم المستخدم:</label>
+                <div class="input-field">
+                    <input type="text" id="username" name="username" required minlength="1" data-error-msg="يجب أن يحتوي اسم المستخدم على 4 أحرف على الأقل">
+                    <i class='bx bxs-user icon-right'></i>
+                    <i class='bx bxs-check-circle validation-icon success'></i>
+                    <i class='bx bxs-error-circle validation-icon error'></i>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label for="password">كلمة المرور:</label>
+                <div class="input-field">
+                    <input type="password" id="password" name="password" required minlength="1" data-error-msg="يجب أن تحتوي كلمة المرور على 6 أحرف على الأقل">
+                    <i class='bx bxs-key icon-right'></i>
+                    <i class='bx bxs-low-vision icon-left toggle-password' id="togglePassword"></i>
+                    <i class='bx bxs-check-circle validation-icon success'></i>
+                    <i class='bx bxs-error-circle validation-icon error'></i>
+                </div>
+            </div>
+
+            <div class="options-group">
+                <label for="rememberMe" class="remember-me">
+                    <input type="checkbox" id="rememberMe">
+                    تذكرني
+                </label>
+                <div class="forgot-password">
+                    <a href="#" role="button" aria-label="نسيت كلمة المرور">نسيت كلمة المرور؟</a>
+                </div>
+            </div>
+
+            <button type="submit" class="submit-btn" id="submitBtn">
+                <span class="btn-text">دخول</span>
+                <span class="spinner"><i class='bx bx-loader-alt bx-spin'></i></span>
+            </button>
+            <p id="errorMsg" class="error-message" role="alert" aria-live="assertive"></p>
+        </form>
+    </div>
+
+    <div id="toast-container"></div> 
+
+    <script>
+        // --- الثوابت والمتغيرات ---
+        
+        const DEFAULT_USERNAME = '1';
+        const DEFAULT_PASSWORD = '1';
+        const LOGIN_SUCCESS_URL = 'HOME.html'; // ملف التحويل
+
+        const REMEMBER_ME_KEY = 'rememberMeChecked';
+        const STORED_USERNAME_KEY = 'storedUsername';
+
+        // 🟢 التعديل: نستخدم localStorage لتعيين البيانات الافتراضية
+        // هذا يضمن أن صفحة الدخول ستتحقق من نفس المكان الذي تحفظ فيه صفحة الإعدادات التغييرات.
+        if (!localStorage.getItem('username')) {
+            localStorage.setItem('username', DEFAULT_USERNAME);
+            localStorage.setItem('password', DEFAULT_PASSWORD);
+        }
+
+        const loginForm = document.getElementById('loginForm');
+        const usernameInput = document.getElementById('username');
+        const passwordInput = document.getElementById('password');
+        const submitBtn = document.getElementById('submitBtn');
+        const errorMsg = document.getElementById('errorMsg');
+        const togglePassword = document.getElementById('togglePassword');
+        const rememberMeCheckbox = document.getElementById('rememberMe');
+        const inputFields = document.querySelectorAll('.input-field input');
+
+        // --- وظائف المساعدة ---
+
+        function loadRememberedData() {
+            const isRemembered = localStorage.getItem(REMEMBER_ME_KEY) === 'true';
+            const storedUsername = localStorage.getItem(STORED_USERNAME_KEY);
+            
+            rememberMeCheckbox.checked = isRemembered;
+            if (isRemembered && storedUsername) {
+                usernameInput.value = storedUsername;
+            }
+        }
+
+        function showError(message) {
+            errorMsg.textContent = message;
+            errorMsg.classList.add('show');
+        }
+
+        function hideError() {
+            errorMsg.classList.remove('show');
+        }
+
+        /**
+         * عرض إشعار (Toast Notification)
+         * @param {string} message - نص الإشعار.
+         * @param {string} type - نوع الإشعار (مثل 'success').
+         */
+        function showToast(message, type = 'success') {
+            const toastContainer = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            toast.className = `toast ${type}`;
+
+            let iconClass = 'bx bxs-check-circle'; // أيقونة النجاح الافتراضية
+
+            toast.innerHTML = `<i class='${iconClass}'></i>${message}`;
+            toastContainer.appendChild(toast);
+
+            // 1. عرض الإشعار
+            setTimeout(() => {
+                toast.classList.add('show');
+            }, 10);
+
+            // 2. إخفاء الإشعار وإزالته (لتنظيف الـ DOM)
+            setTimeout(() => {
+                toast.classList.remove('show');
+                setTimeout(() => {
+                    toast.remove();
+                }, 500); 
+            }, 3000); // يختفي بعد 3 ثواني
+        }
+
+        function validateField(input) {
+            const inputGroup = input.closest('.input-field');
+            const isValid = input.checkValidity() && input.value.trim().length >= (input.minLength || 0);
+
+            inputGroup.classList.remove('valid', 'invalid');
+            
+            if (input.value.trim() === '') {
+                return true; 
+            }
+
+            if (isValid) {
+                inputGroup.classList.add('valid');
+                return true;
+            } else {
+                inputGroup.classList.add('invalid');
+                return false;
+            }
+        }
+
+        function validateForm() {
+            let isFormValid = true;
+            let firstInvalidInput = null;
+
+            inputFields.forEach(input => {
+                const fieldIsValid = validateField(input);
+                
+                if (!fieldIsValid) {
+                    isFormValid = false;
+                    if (!firstInvalidInput) {
+                        firstInvalidInput = input;
+                    }
+                }
+            });
+
+            if (!isFormValid && firstInvalidInput) {
+                const customErrorMsg = firstInvalidInput.getAttribute('data-error-msg');
+                showError(customErrorMsg || 'الرجاء إدخال بيانات صالحة في جميع الحقول.');
+                firstInvalidInput.focus();
+            } else {
+                hideError();
+            }
+
+            return isFormValid;
+        }
+
+
+        // --- معالجات الأحداث (Event Listeners) ---
+
+        document.addEventListener('DOMContentLoaded', loadRememberedData);
+
+        inputFields.forEach(input => {
+            input.addEventListener('input', () => {
+                validateField(input);
+            });
+        });
+
+        togglePassword.addEventListener('click', function() {
+            const isPassword = passwordInput.getAttribute('type') === 'password';
+            passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
+            
+            this.classList.toggle('bxs-low-vision');
+            this.classList.toggle('bxs-show');
+        });
+
+        // 4. معالج إرسال نموذج تسجيل الدخول
+        loginForm.addEventListener('submit', function(event) {
+            event.preventDefault(); 
+            
+            if (!validateForm()) {
+                return; 
+            }
+
+            // تفعيل حالة التحميل وتعطيل الزر
+            submitBtn.classList.add('loading');
+            submitBtn.disabled = true;
+            hideError(); 
+
+            // محاكاة طلب الخادم (تأخير 1.5 ثانية)
+            setTimeout(() => {
+                // 🟢 التعديل: نستخدم localStorage لقراءة البيانات المحدثة
+                const correctUsername = localStorage.getItem('username');
+                const correctPassword = localStorage.getItem('password');
+
+                const inputUsername = usernameInput.value;
+                const inputPassword = passwordInput.value;
+                const isChecked = rememberMeCheckbox.checked;
+
+                if (inputUsername === correctUsername && inputPassword === correctPassword) {
+                    // النجاح: معالجة "تذكرني"
+                    if (isChecked) {
+                        localStorage.setItem(REMEMBER_ME_KEY, 'true');
+                        localStorage.setItem(STORED_USERNAME_KEY, inputUsername);
+                    } else {
+                        localStorage.setItem(REMEMBER_ME_KEY, 'false');
+                        localStorage.removeItem(STORED_USERNAME_KEY); 
+                    }
+                    
+                    // 🌟 إظهار الإشعار والتحويل الفوري 🌟
+                    showToast('تم تسجيل الدخول بنجاح! جاري التحويل...');
+
+                    // التحويل الفوري (سيتم التحويل مباشرةً دون تأخير إضافي)
+                    window.location.href = LOGIN_SUCCESS_URL; 
+
+                } else {
+                    // الفشل: إظهار رسالة الخطأ وإعادة تفعيل النموذج
+                    showError('بيانات الاعتماد غير صحيحة. حاول مرة أخرى.');
+                    
+                    inputFields.forEach(input => input.closest('.input-field').classList.remove('valid'));
+                    passwordInput.value = '';
+
+                    // إضافة تأثير الاهتزاز (Shake)
+                    document.querySelector('.login-container').animate(
+                        [{ transform: 'translateX(-10px)' }, { transform: 'translateX(10px)' }, { transform: 'translateX(-10px)' }, { transform: 'translateX(0)' }], 
+                        { duration: 500, easing: 'ease-in-out' }
+                    );
+
+                    // تعطيل حالة التحميل وإعادة تفعيل الزر
+                    submitBtn.classList.remove('loading');
+                    submitBtn.disabled = false;
+                }
+
+            }, 100); // محاكاة تأخير 1.5 ثانية للشبكة/الخادم
+        });
+    </script>
+</body>
+</html>

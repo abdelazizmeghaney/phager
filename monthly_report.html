@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html dir="rtl" lang="ar">
+<head>
+    <meta charset="UTF-8">
+    <title>طلب وإذن صرف أدوية (مصلح)</title>
+    <style>
+        /* ------------------- الأنماط الأساسية ------------------- */
+        body { font-family: Arial, sans-serif; margin: 20px; font-weight: bold; background:#f6f7f9 }
+        /* 🌟 ملاحظة: حجم الخط العام للجدول والعناصر الأصغر أثناء الطباعة هو 10px */
+        .header, .footer { width: 100%; margin-bottom: 20px; }
+        .header table, .footer table { border: none; border-collapse: collapse; width: 100%; }
+        .header td, .footer td { border: none; padding: 4px 6px; text-align: right; }
+        .title-green { text-align: center; color: green; font-size: 1.3em; } /* العنوان الرئيسي يظل أكبر قليلاً */
+        .red-text { color: red; }
+        .black-text { color: black; }
+        .main-table { border-collapse: collapse; width: 100%; table-layout: auto; margin-top: 20px; border: 1px solid black; direction: rtl; background:#fff; }
+        .main-table td, .main-table th { border: 1px solid black; padding: 8px; text-align: center; vertical-align: middle; font-weight: bold; word-break:break-word;}
+        .main-table tr:focus-within { background-color: #fffacd !important; }
+        .hidden-row { display: none !important; }
+        /* 🌟 تضييق الأعمدة (الآن 11 عمودًا) */
+        /* الفهارس: 0: رقم الصنف, 1: اسم الصنف, 2: الوحدة, 3: الكمية المطلوبة, 4: الكمية المصرح بها, 5: الكمية المنصرفة, 6: حالة الصنف, 7: سعر الوحدة, 8: القيمة, 9: ملاحظات */
+        .main-table th:nth-child(1), /* رقم الصنف (Index 0) */
+        .main-table td:nth-child(1) { width: 60px; }
+        .main-table th:nth-child(3), /* الوحدة (Index 2) */
+        .main-table td:nth-child(3) { width: 50px; }
+        .main-table th:nth-child(4), /* الكمية المطلوبة (Index 3) */
+        .main-table td:nth-child(4) { width: 70px; }
+        .main-table th:nth-child(6), /* الكمية المنصرفة (Index 5) */
+        .main-table td:nth-child(6) { width: 70px; }
+        .main-table th:nth-child(8), /* سعر الوحدة (Index 7) */
+        .main-table td:nth-child(8) { width: 70px; }
+
+        /* ------------------- أزرار الصفوف ------------------- */
+        .action-buttons-container {
+            position: absolute; left: 4px; top: 50%; transform: translateY(-50%);
+            display: flex; gap: 4px; opacity: 0; transition: opacity 0.2s; z-index: 10;
+        }
+        .main-table tr:focus-within .action-buttons-container { opacity: 1; }
+        .row-action-btn {
+            width: 24px; height: 24px; padding: 0; line-height: 22px; font-size: 18px;
+            border-radius: 50%; color: white; font-weight: bold; cursor: pointer;
+            border: none; box-shadow: 0 0 4px rgba(0,0,0,0.2);
+        }
+        .btn-add-row { background-color: #28a745; }
+        .btn-delete-row { background-color: #dc3545; }
+        /* 🌟 تحديث فهرس الخلية التي تحتوي على الأزرار (أصبحت 10) */
+        .main-table tbody td:nth-child(10) { position: relative; padding-right: 60px; } 
+
+        /* ------------------- الإجمالي والتوقيعات ------------------- */
+        .total-row { margin: 5px auto; text-align: center; font-size: 1.2em; display: flex; justify-content: center; align-items: center; gap: 15px; }
+        .total-label { font-weight: bold; }
+        .total-value { color: red; min-width: 160px; text-align: center; border: 1px solid #ccc; padding: 6px 12px; border-radius: 6px; font-weight: bold; background:#fff; }
+
+        .signature-spacer { height: 100px; }
+        .controls { margin: 12px 0; text-align: center; }
+        button.undo { background: #ff9800; color:white; }
+        button.clear { background: #6c757d; color:white; }
+        button.image { background: #007bff; color:white; }
+        button.import { background: #9933ff; color:white; }
+        button.printPage { background:#17a2b8; color:white; }
+        button.printAll { background:#6610f2; color:white; }
+        button.toggle-zero { background: #ffc107; color: black; font-weight: bold; }
+        button { margin: 0 8px; padding: 8px 14px; font-size: 0.95em; font-weight: bold; cursor: pointer; border: none; border-radius: 6px; transition: 0.2s; }
+        button:hover { opacity: 0.9; }
+        #homeIcon {
+            font-size: 32px;
+            color: #ff6f61;
+            cursor: pointer;
+            position: fixed;
+            left: 20px;
+            top: 20px;
+            z-index: 1000;
+            transition: color 0.2s, transform 0.2s;
+        }
+        #homeIcon:hover {
+            color: #cc594f;
+            transform: scale(1.1);
+        }
+        /* 🌟 توحيد عرض الصفحة */
+        .page {
+              background:#fff;
+              padding:12px;
+              border-radius:6px;
+              box-shadow:0 1px 2px rgba(0,0,0,0.05);
+              margin-bottom:18px;
+              width: 1100px;
+              margin-left: auto;
+             margin-right: auto;
+        }
+
+        /* 🌟 إزالة حجم الخط الكبير في التذييل لتوحيد المقاس */
+        .footer > div:last-of-type {
+             font-size: 1em; /* تم إرجاعه إلى الحجم الافتراضي */
+            margin-bottom: 10px;
+             padding: 4px;
+             text-align: right;
+             line-height: 1.5;
+         }
+        /* ------------------- أنماط الطباعة (@media print) ------------------- */
+        @media print {
+            @page {
+                size: A4 landscape;
+                margin: 3mm;
+            }
+
+            .controls, .top-controls, #homeIcon { display: none !important; }
+            .action-buttons-container { display: none !important; }
+
+            body {
+                margin: 0;
+                padding: 0;
+                width: 100%;
+                 overflow: hidden;
+            }
+
+            #pagesContainer {
+                  width: 100%;
+                  transform: none !important;
+                  margin: 0;
+                  padding: 0;
+            }
+
+            .main-table {
+                width: 100% !important;
+                table-layout: fixed;
+             }
+
+            /* 🌟 تحديث فهرس الخلية التي تحتوي على الأزرار (أصبحت 10) */
+            .main-table tbody td:nth-child(10) {
+                  padding-right: 8px;
+            }
+
+            table { font-size: 10px; }
+            .page {
+                  box-shadow: none;
+                  margin: 0;
+                 padding: 0;
+                 width: 100% !important;
+             }
+            /* 🌟 حجم خط صغير وموحد للطباعة */
+            .footer > div:last-of-type {
+                  font-size: 10px;
+                  line-height: 1.2;
+            }
+        }
+    </style>
+</head>
+<body>
+<i id="homeIcon" onclick="goHome()">🏠</i>
+<div class="top-controls" style="margin-bottom:12px;">
+    <button class="import" id="btnImport">استيراد البيانات</button>
+    <button class="clear" id="btnClear">مسح الجدول بالكامل</button>
+    <button class="toggle-zero" id="btnToggleZeroRows">إخفاء الأصناف الصفرية</button>
+    <button class="printAll" id="btnPrintAll">طباعة كل الصفحات</button>
+</div>
+<div id="pagesContainer"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script>
+/* ===== إضافة كود فصل الدفاتر - يبدأ هنا ===== */
+function getBookId() {
+    const urlParams = new URLSearchParams(window.location.search);
+    // نستخدم 'A' كافتراضي في حال فتح الصفحة مباشرة دون المرور بالصفحة الرئيسية للدفتر
+    return urlParams.get('book') || 'A'; 
+}
+
+const BOOK_ID = getBookId();
+const BOOK_PREFIX = BOOK_ID + '_'; 
+
+// تحديث عنوان الصفحة للإشارة إلى الدفتر الحالي
+document.title = document.title + ' (دفتر ' + BOOK_ID + ')';
+
+// تعديل رابط العودة للصفحة الرئيسية (Home Icon) ليعود لصفحة الدفتر A, B, أو C
+function goHome() {
+    // العودة إلى صفحة الدفتر المحددة
+    window.location.href = `book_${BOOK_ID.toLowerCase()}.html`; 
+}
+/* ===== إضافة كود فصل الدفاتر - ينتهي هنا ===== */
+
+
+/* ===== إعدادات ومخازن ===== */
+const pagesContainer = document.getElementById('pagesContainer');
+// 🌟 تحديث مفاتيح التخزين بإضافة البادئة
+const STORAGE_KEY = BOOK_PREFIX + 'pageData';
+const START_ORDER_KEY = BOOK_PREFIX + 'orderNoFirstPage';
+
+const TOTAL_COLUMNS = 10; // عدد الأعمدة
+const MAX_PER_PAGE = 15;
+const ACTIONS_COL_INDEX = 9; // الأزرار في العمود العاشر (فهرس 9)
+const INDEX_COL_INDEX = 0; // 🌟 رقم الصنف (فهرس 0)
+const DRUG_NAME_COL_INDEX = 1; // اسم الصنف (فهرس 1)
+const UNIT_COL_INDEX = 2; // 🌟 الوحدة (فهرس 2)
+const DISPATCHED_QTY_COL_INDEX = 5; // الكمية المنصرفة (فهرس 5)
+const PRICE_COL_INDEX = 7; // سعر الوحدة (فهرس 7)
+const VALUE_COL_INDEX = 8; // القيمة (فهرس 8)
+
+// 🌟 جلب قائمة الأدوية ككائنات باستخدام البادئة
+let allDrugs = JSON.parse(localStorage.getItem(BOOK_PREFIX + 'drugList') || '[]');
+let pagesModel = [];
+let undoStack = [];
+let startOrderNo = parseInt(localStorage.getItem(START_ORDER_KEY) || '1', 10);
+let isZeroRowsHidden = false;
+
+/* 🌟 دالة مساعدة للحصول على بيانات الصنف (السعر، رقم الصنف، الوحدة) */
+function getDrugInfo(drugName) {    
+    const drug = allDrugs.find(d => d.name === drugName);    
+    return {        
+        price: drug ? (drug.price || '0') : '0',        
+        index: drug ? (drug.index || '') : '',        
+        unit: drug ? (drug.unit || '') : ''    
+    };
+}
+
+/* ===== مساعدة التراجع والحفظ ===== */
+function pushUndo(){
+    undoStack.push(JSON.stringify(pagesModel));
+    if(undoStack.length>80) undoStack.shift();
+}
+function undo(){
+    if(!undoStack.length) return;
+    pagesModel = JSON.parse(undoStack.pop());
+    renderAll();
+    persist();
+}
+function persist(){
+    // 🌟 استخدام مفاتيح التخزين الجديدة
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(pagesModel));
+    localStorage.setItem(START_ORDER_KEY, String(startOrderNo));
+}
+function loadFromStorage(){
+    try{
+        // 🌟 استخدام مفاتيح التخزين الجديدة
+        startOrderNo = parseInt(localStorage.getItem(START_ORDER_KEY) || '1', 10);
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if(raw){
+            pagesModel = JSON.parse(raw);
+            if(!Array.isArray(pagesModel) || pagesModel.length===0) pagesModel=[{orderNo:startOrderNo,rows:[]}];
+            return;
+        }
+    }
+    catch(e){console.warn(e);}
+    pagesModel=[{orderNo:startOrderNo,rows:[]}];
+}
+
+/* ===== دالة مساعدة لإنشاء صف جديد مع الأزرار ===== */
+function createTableRow(rowArr, pageIndex) {    
+    const tr = document.createElement('tr');        
+    for(let c=0;c<TOTAL_COLUMNS;c++){        
+        const td = tr.insertCell();        
+        td.contentEditable = true;        
+        td.innerText = rowArr[c] !== undefined ? rowArr[c] : '';
+
+        // 🌟 جعل الخلايا غير قابلة للتعديل لرقم الصنف، الوحدة، السعر والقيمة        
+        if (c === INDEX_COL_INDEX || c === UNIT_COL_INDEX || c === PRICE_COL_INDEX || c === VALUE_COL_INDEX) {              
+            td.contentEditable = false;        
+        }
+
+        if (c === ACTIONS_COL_INDEX) {              
+            const actionsDiv = document.createElement('div');            
+            actionsDiv.className = 'action-buttons-container';            
+            actionsDiv.dataset.pageIndex = pageIndex;              
+            actionsDiv.innerHTML = `                
+                <button class="row-action-btn btn-add-row" data-action="add">+</button>                
+                <button class="row-action-btn btn-delete-row" data-action="delete">-</button>            
+            `;            
+            td.appendChild(actionsDiv);          
+        }    
+    }    
+    return tr;
+}
+
+/* ===== بناء صفحة DOM من النموذج (معدلة) ===== */
+function createPageDOM(pageIndex){    
+    const page = pagesModel[pageIndex] || { orderNo: startOrderNo+pageIndex, rows: [] };    
+    const div = document.createElement('div');    
+    div.className = 'page';    
+    div.dataset.pageIndex = pageIndex;
+
+    // Header HTML    
+    div.innerHTML = `        
+        <div class="header">            
+            <table>                
+                <tr>                    
+                    <td></td>                    
+                    <td class="black-text">أسم الجهة :</td>                    
+                    <td class="red-text" contenteditable="true" id="agencyName${pageIndex}">هـ ت ص</td>                    
+                    <td colspan="4" class="title-green">طلب وإذن صرف أدوية</td>                    
+                    <td class="black-text">نموذج (2) مخازن حكومية</td>                
+                </tr>                
+                <tr>                    
+                    <td></td><td class="black-text">مخـــزن:</td>                    
+                    <td class="red-text" contenteditable="true" id="storeName${pageIndex}">صيدلية القوي العاملة والاورام</td>                    
+                    <td colspan="6"></td>                
+                </tr>                
+                <tr>                    
+                    <td></td><td class="black-text">تاريخ الطلب :</td>                    
+                    <td class="red-text" contenteditable="true" id="requestDate${pageIndex}">${new Date().toLocaleDateString()}</td>                    
+                    <td class="black-text">رقم الإذن :</td>                    
+                    <td class="red-text" contenteditable="true" id="orderNo${pageIndex}">${page.orderNo}</td>                    
+                    <td class="black-text">التاريخ :</td>                    
+                    <td class="red-text" contenteditable="true" id="date${pageIndex}">${new Date().toLocaleDateString()}</td>                
+                </tr>                
+                <tr>                    
+                    <td></td><td class="black-text">أسم الطالب :</td>                    
+                    <td class="red-text" contenteditable="true" id="studentName${pageIndex}">منصرف شهر يناير</td>                    
+                    <td class="black-text">سند الصرف :</td><td colspan="2"></td>                
+                </tr>            
+            </table>        
+        </div>    
+    `;
+
+    // controls    
+    const controls = document.createElement('div');    
+    controls.className = 'controls';    
+    controls.innerHTML = `        
+        <button class="undo">تراجع</button>        
+        <button class="image">حفظ كصورة</button>        
+        <button class="printPage">طباعة الصفحة</button>    
+    `;    
+    div.appendChild(controls);
+
+    // table    
+    const table = document.createElement('table');    
+    table.className = 'main-table';    
+    table.id = `dataTable${pageIndex}`;
+
+    // رؤوس الأعمدة (10 أعمدة) - 🌟 تم إضافة سعر الوحدة    
+    table.innerHTML = `        
+        <thead>            
+            <tr>                
+                <th>رقم الصنف</th><th style="width:200px">أسم الصنف</th><th>الوحدة</th>                
+                <th>الكمية المطلوبة</th><th>الكمية المصرح بها</th>                
+                <th>الكمية المنصرفة</th><th>حالة الصنف</th>                
+                <th>سعر الوحدة</th> <th>القيمة</th>                
+                <th style="width:150px">ملاحظات</th>            
+            </tr>        
+        </thead>        
+        <tbody id="dataTableBody${pageIndex}"></tbody>    
+    `;    
+    div.appendChild(table);
+
+    // populate rows    
+    const tbody = table.querySelector(`#dataTableBody${pageIndex}`);    
+    (page.rows || []).forEach(rowArr=>{        
+        const tr = createTableRow(rowArr, pageIndex);        
+        tbody.appendChild(tr);    
+    });
+
+    // total    
+    const totalDiv = document.createElement('div');    
+    totalDiv.className = 'total-row';    
+    totalDiv.innerHTML = `<span class="total-label">الإجمالي:</span><span class="total-value" id="totalValue${pageIndex}">0</span>`;    
+    div.appendChild(totalDiv);
+
+    // footer    
+    const footer = document.createElement('div');    
+    footer.className = 'footer';    
+    footer.innerHTML = `        
+        <table>            
+            <tr><td colspan="16" style="height:16px;"></td></tr>            
+            <tr>                
+                <td></td><td></td><td class="black-text">توقيع الطالب</td><td colspan="2" class="black-text">مدير المخازن</td>                
+                <td colspan="2" class="black-text">امين المخزن</td><td colspan="2" class="black-text">كاتب الشطب</td>                
+                <td></td><td class="black-text">توقيع المستلم</td>            
+            </tr>          
+        </table>
+        <div style="height: 40px; width: 100%;"></div>    
+        <div style="font-size: 1em; margin-bottom: 10px; padding: 4px; text-align: right; line-height: 1.5;">         
+            <p style="margin: 0; color: black;">(*) كشف العجز-سند خصم-أصناف فاقدة أو تالفة - محضر بيع - طلب تشغيل- اهداءات ليست النشاط الرئيسي</p>        
+            <p style="margin: 0; color: black;">(**) جديدة-مستعمل - قابل للإصلاح - كهنة أو خردة</p>    
+        </div>   
+    `;    
+    div.innerHTML += footer.outerHTML;
+
+    return div;
+}
+
+/* ===== ربط الحدث العام (delegation) للخلايا والأزرار ===== */
+pagesContainer.addEventListener('click', function(e){    
+    const btn = e.target;    
+    const pageDiv = btn.closest('.page');    
+    const pageIndex = pageDiv ? Number(pageDiv.dataset.pageIndex) : null;
+
+    // معالجة أزرار الإضافة والحذف الجديدة داخل الصف    
+    if(btn.classList.contains('row-action-btn')){        
+        const targetRow = btn.closest('tr');
+
+        if(!targetRow || pageIndex === null) return;        
+        const focusCell = targetRow.cells[DRUG_NAME_COL_INDEX]; // تركيز على اسم الصنف        
+        if(focusCell) focusCell.focus();
+
+        if (btn.dataset.action === 'add') {            
+            addRowAfterActive(pageIndex, targetRow);            
+            if(targetRow.nextElementSibling) targetRow.nextElementSibling.cells[DRUG_NAME_COL_INDEX].focus();        
+        } else if (btn.dataset.action === 'delete') {            
+            deleteSpecificRow(pageIndex, targetRow);        
+        }        
+        return;    
+    }
+
+    // منطق الأزرار القديمة المتبقية    
+    if(btn.classList.contains('undo')){        
+        undo();        
+        return;    
+    }    
+    if(btn.classList.contains('image')){        
+        savePageAsImage(pageIndex);        
+        return;    
+    }    
+    if(btn.classList.contains('printPage')){        
+        printSinglePage(pageIndex);        
+        return;    
+    }
+});
+
+/* Input events delegation — لأي تعديل في أي td يعاد حساب القيمة وحفظ */
+pagesContainer.addEventListener('input', function(e){    
+    const el = e.target;    
+    const pageIndex = getPageIndexForElement(el);
+
+    // 1. التعديل الخاص بتسلسل أرقام الإذن    
+    if (pageIndex === 0 && el.id === `orderNo0`) {        
+        const newOrderNo = el.innerText.trim();        
+        updateSequentialOrderNumbers(newOrderNo);    
+    }
+
+    // 2. منطق الحفظ وحساب الإجمالي    
+    if(el && el.tagName === 'TD' && pageIndex >= 0){        
+        // حساب الإجمالي إذا كان التعديل في الجدول الرئيسي        
+        if(el.closest('.main-table')){                        
+            // 🌟 إذا تم تعديل اسم الصنف، يجب تحديث رقم الصنف والوحدة والسعر تلقائيًا             
+            if (el.cellIndex === DRUG_NAME_COL_INDEX) {                
+                const drugName = el.innerText.trim();                
+                const info = getDrugInfo(drugName);                                
+                const tr = el.closest('tr');                
+                if (tr) {                    
+                    tr.cells[INDEX_COL_INDEX].innerText = info.index; // تحديث رقم الصنف                    
+                    tr.cells[UNIT_COL_INDEX].innerText = info.unit; // تحديث الوحدة                    
+                    tr.cells[PRICE_COL_INDEX].innerText = info.price; // تحديث السعر
+                }            
+            }                        
+            calculateTotalsPage(pageIndex);
+
+            // تحديث حالة إخفاء/إظهار الصف فور التعديل على الكمية المنصرفة            
+            if (el.cellIndex === DISPATCHED_QTY_COL_INDEX && isZeroRowsHidden) {                
+                const qty = parseFloat((el.innerText || '').replace(',','')) || 0;                
+                if (qty === 0) {                    
+                    el.closest('tr').classList.add('hidden-row');                
+                } else {                    
+                    el.closest('tr').classList.remove('hidden-row');                
+                }            
+            }        
+        }        
+        // حفظ جميع التغييرات        
+        saveAllPages();    
+    }
+});
+
+/* keydown delegation for Enter and arrows on TDs */
+function attachKeyboardEvents(pageIndex) {    
+    const table = document.getElementById(`dataTable${pageIndex}`);    
+    table.addEventListener('keydown', function(e) {        
+        const cell = document.activeElement.closest('td');        
+        if (!cell) return;        
+        const row = cell.parentElement;        
+        const tbody = table.tBodies[0];        
+        const rows = Array.from(tbody.rows);        
+        const rowIndex = rows.indexOf(row);        
+        const cellIndex = cell.cellIndex;
+
+        let targetRow = null;        
+        if(rowIndex >= 0) targetRow = rows[rowIndex];
+
+        switch (e.key) {            
+            case 'Enter':                
+                e.preventDefault();                
+                if (rowIndex < rows.length - 1) {                    
+                    rows[rowIndex + 1].cells[cellIndex].focus();                
+                } else {                    
+                    addRowAfterActive(pageIndex, targetRow, cellIndex);                     
+                    const newRows = Array.from(tbody.rows);                    
+                    newRows[newRows.length - 1].cells[cellIndex].focus();                
+                }                
+                break;            
+            case 'ArrowDown':                
+                e.preventDefault();                
+                if (rowIndex < rows.length - 1) rows[rowIndex + 1].cells[cellIndex].focus();                
+                break;            
+            case 'ArrowUp':                
+                e.preventDefault();                
+                if (rowIndex > 0) rows[rowIndex - 1].cells[cellIndex].focus();                
+                break;            
+            case 'ArrowRight':                
+                e.preventDefault();                
+                if (cellIndex > 0) row.cells[cellIndex - 1].focus();                
+                break;            
+            case 'ArrowLeft':                
+                e.preventDefault();                
+                if (cellIndex < row.cells.length - 1) row.cells[cellIndex + 1].focus();                
+                break;        
+        }    
+    });
+}
+
+/* Top controls (outside pages) */
+document.getElementById('btnImport').addEventListener('click', importData);
+document.getElementById('btnClear').addEventListener('click', clearAllPages);
+document.getElementById('btnPrintAll').addEventListener('click', printAllPages);
+
+// ربط الزر الجديد
+document.getElementById('btnToggleZeroRows').addEventListener('click', () => toggleZeroRows(false));
+
+/* ===== دالة التسلسل ===== */
+function updateSequentialOrderNumbers(firstOrderNoText){    
+    let firstOrderNo = parseInt(firstOrderNoText, 10);    
+    if (isNaN(firstOrderNo) || firstOrderNo <= 0) {        
+        firstOrderNo = 1;    
+    }    
+    startOrderNo = firstOrderNo;    
+    Array.from(pagesContainer.children).forEach((pageDiv, idx) => {        
+        if (idx > 0) {            
+            const sequentialNo = firstOrderNo + idx;            
+            const orderEl = pageDiv.querySelector(`#orderNo${idx}`);            
+            if (orderEl) {                
+                orderEl.innerText = sequentialNo;            
+            }        
+        }    
+    });
+}
+
+/* ===== دوال CRUD على الصفوف والنموذج ===== */
+function addRowAfterActive(pageIndex, targetRow = null, preferColIdx = 1){    
+    if(pageIndex === null || pageIndex === undefined) return;    
+    pushUndo();    
+    const tbody = document.getElementById(`dataTableBody${pageIndex}`);    
+    if(!tbody) return;
+
+    let insertAt;    
+    if (targetRow && tbody.contains(targetRow)) {        
+        insertAt = Array.from(tbody.rows).indexOf(targetRow) + 1;    
+    } else {        
+        insertAt = tbody.rows.length;    
+    }
+
+    const tr = createTableRow(new Array(TOTAL_COLUMNS).fill(''), pageIndex);
+
+    if (isZeroRowsHidden) {        
+        tr.classList.remove('hidden-row');    
+    }
+
+    tbody.insertBefore(tr, tbody.rows[insertAt] || null);    
+    if(tr.cells[preferColIdx]) tr.cells[preferColIdx].focus();
+
+    calculateTotalsPage(pageIndex);    
+    saveAllPages();
+}
+
+function deleteSpecificRow(pageIndex, targetRow){    
+    if(pageIndex === null || pageIndex === undefined || !targetRow) return;    
+    pushUndo();
+
+    const prevRow = targetRow.previousElementSibling;    
+    const nextRow = targetRow.nextElementSibling;
+
+    targetRow.remove();
+
+    const focusRow = prevRow || nextRow;    
+    if(focusRow && focusRow.cells.length > 1) {          
+        focusRow.cells[DRUG_NAME_COL_INDEX].focus(); // تركيز على اسم الصنف      
+    } else {        
+        const tbody = document.getElementById(`dataTableBody${pageIndex}`);        
+        if(tbody && tbody.rows.length > 0) {            
+            tbody.rows[0].cells[DRUG_NAME_COL_INDEX].focus();        
+        }    
+    }
+
+    calculateTotalsPage(pageIndex);    
+    saveAllPages();
+}
+
+/* دالة التبديل بين إخفاء/إظهار الصفوف الصفرية (معدلة لقبول forceUpdate) */
+function toggleZeroRows(forceUpdate = false) {    
+    const button = document.getElementById('btnToggleZeroRows');
+
+    if (!forceUpdate) {        
+        isZeroRowsHidden = !isZeroRowsHidden;    
+    }
+
+    if (isZeroRowsHidden) {        
+        if(button) button.innerText = 'إظهار كافة الأصناف';    
+    } else {        
+        if(button) button.innerText = 'إخفاء الأصناف الصفرية';    
+    }
+
+    const allRows = pagesContainer.querySelectorAll('.main-table tbody tr');    
+    allRows.forEach(tr => {        
+        const qtyCell = tr.cells[DISPATCHED_QTY_COL_INDEX];
+
+        if (qtyCell) {            
+            const qty = parseFloat((qtyCell.innerText || '').replace(',','')) || 0;
+
+            if (isZeroRowsHidden && qty === 0) {                
+                tr.classList.add('hidden-row');            
+            } else {                
+                tr.classList.remove('hidden-row');            
+            }        
+        }    
+    });
+}
+
+/* calculate totals for a page (🌟 مُعَدَّلة) */
+function calculateTotalsPage(pageIndex){    
+    const tbody = document.getElementById(`dataTableBody${pageIndex}`);    
+    let total = 0;    
+    if(!tbody){        
+        const tv = document.getElementById(`totalValue${pageIndex}`);        
+        if(tv) tv.innerText = '0.00';        
+        return;    
+    }
+
+    Array.from(tbody.rows).forEach(tr=>{        
+        // 🌟 الأعمدة ذات الأهمية للحساب        
+        const qty = parseFloat((tr.cells[DISPATCHED_QTY_COL_INDEX]?.innerText || '').replace(',','')) || 0; // الكمية المنصرفة (Index 5)        
+        const price = parseFloat((tr.cells[PRICE_COL_INDEX]?.innerText || '').replace(',','')) || 0; // سعر الوحدة (Index 7)
+
+        const value = qty * price;        
+        if(tr.cells[VALUE_COL_INDEX]) tr.cells[VALUE_COL_INDEX].innerText = value ? value.toFixed(2) : ''; // القيمة (Index 8)        
+        total += value;    
+    });    
+    const totalEl = document.getElementById(`totalValue${pageIndex}`);    
+    if(totalEl) totalEl.innerText = total.toFixed(2);
+}
+
+/* save all pages (from DOM -> model) */
+function saveAllPages(){    
+    const data = [];    
+    Array.from(pagesContainer.children).forEach((pageDiv, idx)=>{        
+        const tbody = pageDiv.querySelector(`#dataTableBody${idx}`);        
+        const rows = [];        
+        if(tbody){            
+            Array.from(tbody.rows).forEach(tr=>{                
+                const cells = Array.from(tr.cells);                
+                const r = cells.map((td, c) => {                    
+                    if (c === ACTIONS_COL_INDEX) {                          
+                        const tempDiv = td.cloneNode(true);                        
+                        const buttonsContainer = tempDiv.querySelector('.action-buttons-container');                        
+                        if (buttonsContainer) buttonsContainer.remove();                        
+                        return tempDiv.innerText.trim();                    
+                    }                    
+                    return td.innerText;                
+                });
+
+                while(r.length < TOTAL_COLUMNS) r.push('');                
+                rows.push(r.slice(0,TOTAL_COLUMNS));            
+            });        
+        }        
+        const orderEl = pageDiv.querySelector(`#orderNo${idx}`);        
+        const orderNoVal = orderEl ? (parseInt(orderEl.innerText || startOrderNo,10) || startOrderNo + idx) : (startOrderNo + idx);        
+        data.push({ orderNo: orderNoVal, rows });    
+    });    
+    pagesModel = data;    
+    persist();
+}
+
+/* ===== import data (🌟 مُعَدَّلة لإضافة رقم الصنف والوحدة) ===== */
+function importData(){
+    // 🌟 استخدام مفاتيح التخزين الشهرية الخاصة بالدفتر الحالي
+    const drugListKey = BOOK_PREFIX + 'drugList';
+    allDrugs = JSON.parse(localStorage.getItem(drugListKey) || '[]');
+    const monthlyData = JSON.parse(localStorage.getItem(BOOK_PREFIX + 'monthlyData') || 'null');
+    const monthlyIssued = JSON.parse(localStorage.getItem(BOOK_PREFIX + 'monthlyIssued') || 'null');
+    const monthly = monthlyData || monthlyIssued || {};
+
+    if(!Array.isArray(allDrugs) || allDrugs.length === 0){        
+        alert(`لم يتم العثور على قائمة الأدوية (key: ${drugListKey}) في localStorage.\nتأكد من حفظ قائمة الأدوية في الصفحة الأخرى أولاً.`);        
+        pagesModel=[{orderNo:startOrderNo,rows:[]}];        
+        renderAll();        
+        persist();        
+        return;    
+    }
+
+    pushUndo();    
+    pagesModel = [];    
+    let tmp = [];
+
+    // 🌟 نمر على قائمة الكائنات (allDrugs)    
+    allDrugs.forEach((drugObj, idx) => {        
+        const drugName = drugObj.name;                
+        // 🌟 جلب كافة معلومات الصنف        
+        const info = getDrugInfo(drugName);        
+        const dispatched = getDrugDispatched(drugName, monthly); // استخدام دالة مساعدة لحساب المنصرف
+
+        // الصف الآن به 10 أعمدة.        
+        const row = new Array(TOTAL_COLUMNS).fill('');                
+        row[INDEX_COL_INDEX] = info.index; // 🌟 رقم الصنف        
+        row[DRUG_NAME_COL_INDEX] = drugName; // اسم الصنف        
+        row[UNIT_COL_INDEX] = info.unit; // 🌟 الوحدة        
+        row[DISPATCHED_QTY_COL_INDEX] = dispatched || ''; // الكمية المنصرفة        
+        row[PRICE_COL_INDEX] = info.price; // سعر الوحدة
+
+        tmp.push(row);
+
+        if(tmp.length === MAX_PER_PAGE || idx === allDrugs.length - 1){            
+            pagesModel.push({ orderNo: startOrderNo + pagesModel.length, rows: tmp });            
+            tmp = [];        
+        }    
+    });
+
+    if(pagesModel.length === 0) {        
+        pagesModel.push({ orderNo: startOrderNo, rows: [] });    
+    }
+
+    renderAll();    
+    persist();
+}
+
+// 🌟 دالة مساعدة لحساب الكمية المنصرفة من البيانات الشهرية
+function getDrugDispatched(drugName, monthly) {    
+    let dispatched = 0;    
+    for(const k in monthly){        
+        const parts = k.split('-');        
+        // اسم الدواء في بيانات الصرف يكون الجزء الثاني أو ما بعده إذا كان مفتاح التخزين يحتوي على تاريخ        
+        const drugKey = parts.length > 1 ? parts.slice(1).join('-') : parts[0];                 
+        if(drugKey === drugName) {            
+            dispatched += parseFloat(monthly[k] || 0);        
+        }    
+    }    
+    return dispatched;
+}
+
+/* ===== clear all pages ===== */
+function clearAllPages(){    
+    if(!confirm('هل أنت متأكد من مسح كل الصفحات؟')) return;    
+    pushUndo();    
+    pagesModel = [{ orderNo: startOrderNo, rows: [] }];    
+    renderAll();    
+    persist();
+}
+
+/* ===== image & print helpers (للتأكد من إزالة عناصر التحكم) ===== */
+function savePageAsImage(pageIndex){    
+    const pageDiv = pagesContainer.children[pageIndex];    
+    if(!pageDiv) return;
+
+    const controls = document.querySelectorAll('.top-controls, .controls');    
+    controls.forEach(c => c.style.display = 'none');
+
+    const rowControls = pageDiv.querySelectorAll('.action-buttons-container');    
+    rowControls.forEach(c => c.style.opacity = '0');
+
+    document.getElementById('homeIcon').style.display = 'none';
+
+    html2canvas(pageDiv, { scale: 2 }).then(canvas=>{ // رفع جودة الصورة        
+        const link = document.createElement('a');        
+        link.download = `page_${pageIndex+1}.png`;        
+        link.href = canvas.toDataURL();        
+        link.click();    
+    }).finally(()=>{        
+        controls.forEach(c => c.style.display = '');        
+        rowControls.forEach(c => c.style.opacity = '');         
+        document.getElementById('homeIcon').style.display = '';        
+        pageDiv.style.transform = '';    
+    });
+}
+
+function printSinglePage(pageIndex){    
+    const all = Array.from(pagesContainer.children);    
+    const target = all[pageIndex];    
+    if(!target) return;
+
+    const top = document.querySelector('.top-controls');    
+    if(top) top.style.display = 'none';
+
+    all.forEach((p,i)=> { if(i!==pageIndex) p.style.display = 'none'; });
+
+    setTimeout(()=> {        
+        window.print();        
+        target.style.transform = '';        
+        all.forEach(p => p.style.display = '');        
+        if(top) top.style.display = '';    
+    }, 120);
+}
+
+function printAllPages(){    
+    const top = document.querySelector('.top-controls');    
+    if(top) top.style.display = 'none';    
+    setTimeout(()=> { window.print(); if(top) top.style.display = ''; }, 120);
+}
+
+/* ===== utilities ===== */
+function getPageIndexForElement(el){    
+    const pageDiv = el.closest('.page');    
+    return pageDiv ? Array.from(pagesContainer.children).indexOf(pageDiv) : -1;
+}
+
+function renderAll(){    
+    // 🌟 إعادة جلب قائمة الأدوية للتأكد من أنها مُحدثة قبل الرسم
+    allDrugs = JSON.parse(localStorage.getItem(BOOK_PREFIX + 'drugList') || '[]');    
+    pagesContainer.innerHTML = '';    
+    pagesModel.forEach((p, idx)=> {        
+        const pageDOM = createPageDOM(idx);        
+        pagesContainer.appendChild(pageDOM);        
+        attachKeyboardEvents(idx);    
+    });
+
+    toggleZeroRows(true);
+
+    const button = document.getElementById('btnToggleZeroRows');    
+    if (button) {        
+        button.innerText = isZeroRowsHidden ? 'إظهار كافة الأصناف' : 'إخفاء الأصناف الصفرية';    
+    }
+
+    // إعادة حساب الإجمالي بعد الرسم    
+    pagesModel.forEach((p, idx)=> calculateTotalsPage(idx));    
+    persist();
+}
+
+/* ===== load initial and render ===== */
+loadFromStorage();
+renderAll();
+
+/* ===== ensure save before unload ===== */
+window.addEventListener('beforeunload', ()=> { saveAllPages(); });
+</script>
+</body>
+</html>

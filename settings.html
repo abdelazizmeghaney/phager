@@ -1,0 +1,372 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>إعدادات الدخول والأمان</title>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css">
+    
+    <style>
+        :root {
+            --primary-color: #00bcd4;
+            --secondary-color: #ff6f61; /* للخطأ */
+            --success-color: #4CAF50;
+            --background-dark: #0f172a;
+            --card-bg: #1e293b;
+            --text-light: #e2e8f0;
+            --input-border: #334155;
+            --button-hover-primary: #009aa8;
+            --button-hover-secondary: #e55c50;
+        }
+
+        html, body {
+            margin: 0;
+            padding: 0;
+            height: 100%;
+            font-family: 'Cairo', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: linear-gradient(-45deg, #0f172a, #1e293b, #0f172a, #1e293b);
+            background-size: 400% 400%;
+            animation: gradientShift 15s ease infinite;
+            color: var(--text-light);
+            flex-direction: column;
+        }
+
+        @keyframes gradientShift {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        .settings-container {
+            background: var(--card-bg);
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 15px 40px rgba(0, 0, 0, 0.6);
+            width: 400px;
+            text-align: center;
+            transition: transform 0.3s ease;
+        }
+
+        .settings-container:hover {
+            transform: translateY(-5px);
+        }
+
+        h2 {
+            color: var(--primary-color);
+            margin-bottom: 30px;
+            font-weight: 700;
+            font-size: 1.8em;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        h2 i {
+            margin-left: 10px;
+            font-size: 1.2em;
+        }
+
+        .input-group {
+            margin-bottom: 25px;
+            text-align: right;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.9em;
+            color: var(--text-light);
+        }
+
+        .input-field {
+            position: relative;
+        }
+
+        /* الأيقونة اليمنى (رمز الحقل) */
+        .input-field .icon-right {
+            position: absolute;
+            right: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--primary-color);
+            font-size: 1.1em;
+            pointer-events: none;
+        }
+
+        /* الأيقونة اليسرى (زر الرؤية) */
+        .input-field .icon-left {
+            position: absolute;
+            left: 15px;
+            top: 50%;
+            transform: translateY(-50%);
+            color: var(--primary-color);
+            font-size: 1.1em;
+            cursor: pointer;
+            transition: color 0.2s;
+        }
+        
+        .input-field .icon-left:hover {
+            color: var(--button-hover-primary);
+        }
+
+        .input-field input {
+            width: 100%;
+            padding: 12px 40px 12px 40px; /* مساحة لجهة الأيقونات */
+            border: 1px solid var(--input-border);
+            border-radius: 10px;
+            background: #24344b;
+            color: var(--text-light);
+            font-size: 1em;
+            box-sizing: border-box;
+            text-align: right;
+            font-family: 'Cairo', sans-serif;
+            transition: border-color 0.3s;
+        }
+
+        /* تعديل حقل اسم المستخدم لعدم وجود أيقونة يسار */
+        #newUsername {
+            padding: 12px 40px 12px 15px;
+        }
+
+        .input-field input:focus {
+            border-color: var(--primary-color);
+            outline: none;
+            box-shadow: 0 0 5px rgba(0, 188, 212, 0.5);
+        }
+
+        /* أزرار الإرسال */
+        .submit-btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            background: var(--secondary-color);
+            color: var(--background-dark);
+            font-size: 1.1em;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background 0.3s, transform 0.1s;
+            margin-top: 20px;
+        }
+
+        .submit-btn:hover {
+            background: var(--button-hover-secondary);
+            transform: translateY(-1px);
+        }
+
+        /* رسائل الحالة */
+        .message {
+            margin-top: 20px;
+            padding: 10px;
+            border-radius: 8px;
+            font-weight: 700;
+            opacity: 0;
+            max-height: 0;
+            overflow: hidden;
+            transition: opacity 0.4s ease, max-height 0.4s ease;
+        }
+
+        .message.show {
+            opacity: 1;
+            max-height: 100px;
+        }
+
+        .success { 
+            color: var(--background-dark);
+            background-color: var(--success-color);
+        }        
+        .error { 
+            color: var(--text-light);
+            background-color: var(--secondary-color);
+        }
+
+        /* رابط العودة */
+        .back-link {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-top: 30px;
+            color: var(--primary-color);
+            text-decoration: none;
+            font-size: 1em;
+            transition: color 0.3s;
+        }
+        .back-link:hover {
+            color: var(--button-hover-primary);
+            text-decoration: underline;
+        }
+        .back-link i {
+            margin-left: 8px;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="settings-container">
+        <h2>إعدادات الحساب <i class='bx bxs-cog'></i></h2>
+        <form id="settingsForm">
+            <div class="input-group">
+                <label for="oldPassword">كلمة المرور القديمة:</label>
+                <div class="input-field">
+                    <input type="password" id="oldPassword" class="password-input" required minlength="1">
+                    <i class='bx bxs-lock-alt icon-right'></i>
+                    <i class='bx bxs-low-vision icon-left toggle-password' data-target="oldPassword"></i>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label for="newUsername">اسم المستخدم الجديد:</label>
+                <div class="input-field">
+                    <input type="text" id="newUsername" required minlength="1">
+                    <i class='bx bxs-user icon-right'></i>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label for="newPassword">كلمة المرور الجديدة:</label>
+                <div class="input-field">
+                    <input type="password" id="newPassword" class="password-input" required minlength="1">
+                    <i class='bx bxs-key icon-right'></i>
+                    <i class='bx bxs-low-vision icon-left toggle-password' data-target="newPassword"></i>
+                </div>
+            </div>
+
+            <div class="input-group">
+                <label for="confirmPassword">تأكيد كلمة المرور الجديدة:</label>
+                <div class="input-field">
+                    <input type="password" id="confirmPassword" class="password-input" required minlength="1">
+                    <i class='bx bxs-key icon-right'></i>
+                    <i class='bx bxs-low-vision icon-left toggle-password' data-target="confirmPassword"></i>
+                </div>
+            </div>
+
+            <button type="submit" class="submit-btn">حفظ التعديلات</button>
+            <p id="message" class="message"></p>
+        </form>
+    </div>
+    
+    <a href="HOME.html" class="back-link">
+        <i class='bx bx-arrow-back'></i> العودة للصفحة الرئيسية
+    </a>
+    
+    <script>
+        // --- الثوابت والمتغيرات ---
+        const settingsForm = document.getElementById('settingsForm');
+        const oldPasswordInput = document.getElementById('oldPassword');
+        const newUsernameInput = document.getElementById('newUsername');
+        const newPasswordInput = document.getElementById('newPassword');
+        const confirmPasswordInput = document.getElementById('confirmPassword');
+        const messageElement = document.getElementById('message');
+        const toggleButtons = document.querySelectorAll('.toggle-password');
+
+        // --- وظائف المساعدة ---
+
+        /**
+         * عرض رسالة الحالة (نجاح أو خطأ)
+         * @param {string} msg - نص الرسالة
+         * @param {string} type - نوع الرسالة ('success' أو 'error')
+         */
+        function showMessage(msg, type) {
+            messageElement.className = `message ${type} show`;
+            messageElement.textContent = msg;
+            // إخفاء الرسالة بعد 5 ثوانٍ
+            setTimeout(() => {
+                messageElement.classList.remove('show');
+            }, 5000);
+        }
+
+        // --- معالج التحقق وحفظ الإعدادات ---
+        settingsForm.addEventListener('submit', function(event) {
+            event.preventDefault();
+
+            const oldPass = oldPasswordInput.value;
+            const newUsername = newUsernameInput.value;
+            const newPass = newPasswordInput.value;
+            const confirmPass = confirmPasswordInput.value;
+            
+            // 1. قراءة كلمة المرور المخزنة حاليًا من LocalStorage
+            const storedPassword = localStorage.getItem('password');
+
+            // 2. التحقق من كلمة المرور القديمة
+            if (oldPass !== storedPassword) {
+                showMessage('كلمة المرور القديمة غير صحيحة!', 'error');
+                oldPasswordInput.focus();
+                return; 
+            }
+
+            // 3. التحقق من الحد الأدنى لطول اسم المستخدم
+            if (newUsername.length < 1) {
+                showMessage('يجب أن يكون اسم المستخدم الجديد 1 أحرف على الأقل.', 'error');
+                newUsernameInput.focus();
+                return;
+            }
+            
+            // 4. التحقق من الحد الأدنى لطول كلمة المرور الجديدة
+            if (newPass.length < 1) {
+                showMessage('يجب أن تكون كلمة المرور الجديدة 1 أحرف على الأقل.', 'error');
+                newPasswordInput.focus();
+                return;
+            }
+
+            // 5. التحقق من تطابق كلمة المرور وتأكيدها
+            if (newPass !== confirmPass) {
+                showMessage('كلمة المرور الجديدة وتأكيدها غير متطابقين!', 'error');
+                confirmPasswordInput.focus();
+                return;
+            }
+            
+            // 6. التحقق من عدم محاولة تحديث بكلمات المرور/الاسم القديم نفسه (اختياري)
+            if (newUsername === localStorage.getItem('username') && newPass === storedPassword) {
+                 showMessage('لم تقم بإجراء أي تغييرات. البيانات المدخلة مطابقة للبيانات الحالية.', 'error');
+                 return;
+            }
+
+            // 7. حفظ البيانات الجديدة في LocalStorage
+            localStorage.setItem('username', newUsername);
+            localStorage.setItem('password', newPass);
+
+            // 8. إظهار رسالة النجاح
+            showMessage('✅ تم تحديث اسم المستخدم وكلمة المرور بنجاح!', 'success');
+
+            // 9. مسح حقول الإدخال بعد النجاح وتحديث عرض الاسم الحالي
+            oldPasswordInput.value = '';
+            newPasswordInput.value = '';
+            confirmPasswordInput.value = '';
+            newUsernameInput.value = newUsername; // عرض الاسم الجديد
+        });
+
+        // --- معالج زر إظهار/إخفاء كلمة المرور ---
+        toggleButtons.forEach(button => {
+            button.addEventListener('click', function() {
+                // الحصول على ID حقل الإدخال المستهدف من خاصية data-target
+                const targetId = this.getAttribute('data-target');
+                const targetInput = document.getElementById(targetId);
+                
+                if (targetInput) {
+                    const type = targetInput.getAttribute('type') === 'password' ? 'text' : 'password';
+                    targetInput.setAttribute('type', type);
+                    
+                    // تبديل الأيقونة
+                    this.classList.toggle('bxs-low-vision');
+                    this.classList.toggle('bxs-show');
+                }
+            });
+        });
+
+        // --- تحميل اسم المستخدم الحالي عند فتح الصفحة ---
+        window.onload = function() {
+            const currentUsername = localStorage.getItem('username');
+            if (currentUsername) {
+                 newUsernameInput.value = currentUsername;
+            } else {
+                 newUsernameInput.value = 'الاسم الافتراضي'; // في حالة عدم وجود اسم مخزن (لأول مرة)
+            }
+        };
+    </script>
+</body>
+</html>

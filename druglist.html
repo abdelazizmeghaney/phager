@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: linear-gradient(to right, #141E30, #243B55); color: #fff; display: flex; flex-direction: column; align-items: center; min-height: 100vh; margin: 0; padding: 20px;}
+        #homeIcon { position: absolute; top: 20px; left: 20px; font-size: 50px; color: #ff6f61; cursor: pointer; transition: transform 0.3s ease;}
+        #homeIcon:hover { transform: scale(1.2); }
+        #container { background-color: #fff; color: #333; padding: 30px 40px; border-radius: 20px; box-shadow: 0 12px 25px rgba(0,0,0,0.3); width: 100%; max-width: 1000px; /* تم توسيع الحاوية لاستيعاب الأعمدة الجديدة */ position: relative;}
+        h2 { text-align: center; font-weight: bold; font-size: 28px; color: #00509e; margin-bottom: 20px;}
+
+        /* 🌟 تصميم إدخال الأعمدة الأربعة */
+        #drugInputRow { display: flex; margin-bottom: 15px; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap;}
+        #newDrugInput, #newDrugPriceInput, #newDrugIndexInput, #newDrugUnitInput { 
+            padding: 10px 15px; font-size: 16px; border-radius: 8px; border: 1px solid #00509e; 
+        }
+        /* تحديد عرض مناسب للحقول */
+        #newDrugIndexInput, #newDrugUnitInput, #newDrugPriceInput { max-width: 100px; } 
+        #newDrugInput { flex: 2; min-width: 200px; }
+        
+        /* تصميم الأزرار الجذابة */
+        button { padding: 10px 20px; font-size: 16px; border-radius: 10px; border: none; cursor: pointer; font-weight: bold; transition: all 0.3s ease; margin: 5px;}
+        button:hover { transform: scale(1.08); }
+        /* ألوان الأزرار */
+        #addDrugBtn { background: #28a745; color: #fff; }
+        #uploadExcelBtn { background: #00bcd4; color: #fff; }
+        #downloadExcelBtn { background: #007bff; color: #fff; }
+        #clearListBtn { background: #dc3545; color: #fff; }
+
+        #drugTable { width: 100%; border-collapse: collapse;}
+        #drugTable th, #drugTable td { border: 1px solid #00509e; padding: 12px; text-align: center; font-weight: bold; font-size: 16px;}
+        #drugTable th { background-color: #00509e; color: white;}
+        /* 🌟 تحديد عرض الأعمدة الجديدة */
+        #drugTable th:nth-child(1), #drugTable td:nth-child(1) { width: 80px; } /* رقم الصنف */
+        #drugTable th:nth-child(3), #drugTable td:nth-child(3) { width: 100px; } /* الوحدة */
+        #drugTable th:nth-child(4), #drugTable td:nth-child(4) { width: 120px; } /* السعر */
+
+        .actionBtn { padding: 5px 12px; font-size: 14px; border-radius: 5px; border: none; cursor: pointer; font-weight: bold;}
+        .editBtn { background-color: #ffc107; color: #000; margin-right:5px; }
+        .deleteBtn { background-color: #dc3545; color: white; }
+
+        #powered { text-align: center; font-weight: bold; color: #333; margin-top: 25px; font-size: 14px; }
+
+        #popup { display: none; position: fixed; bottom: 30px; background: #28a745; color: white; padding: 14px 25px; border-radius: 10px; font-weight: bold; box-shadow: 0 0 12px rgba(0,0,0,0.3); animation: fadeInOut 2s ease forwards;}
+        @keyframes fadeInOut { 0% {opacity: 0; transform: translateY(20px);} 10% {opacity: 1; transform: translateY(0);} 90% {opacity: 1;} 100% {opacity: 0; transform: translateY(20px);}}
+
+        /* 🌟 أنماط أزرار التمرير */
+        .scroll-btn {
+          position: fixed;
+          right: 20px;
+          width: 50px;
+          height: 50px;
+          background: #00509e;
+          color: #fff;
+          border-radius: 50%;
+          display: flex;
+          justify-content: center;
+          align-items: center;
+          cursor: pointer;
+          font-size: 24px;
+          box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+          transition: transform 0.3s ease, opacity 0.3s ease;
+          z-index: 999;
+        }
+        #scrollTopBtn { bottom: 80px; display: none; }
+        #scrollBottomBtn { bottom: 20px; display: flex; }
+        .scroll-btn:hover { transform: scale(1.2); }
+    </style>
+</head>
+<body>
+<i id="homeIcon" class='bx bxs-home' onclick="goHome()"></i>
+<div id="container">
+      <h2>قائمة الأدوية</h2>
+      <div id="drugInputRow">
+        <input type="text" id="newDrugIndexInput" placeholder="رقم الصنف">
+        <input type="text" id="newDrugInput" placeholder="اسم دواء جديد">
+        <input type="text" id="newDrugUnitInput" placeholder="الوحدة">
+        <input type="number" id="newDrugPriceInput" placeholder="السعر" min="0" step="0.01">
+        <button id="addDrugBtn" onclick="addDrug()">إضافة دواء</button>
+      </div>
+      <div style="text-align:center; margin-bottom:15px;">
+            <button id="uploadExcelBtn">رفع من Excel</button>
+            <input type="file" id="uploadExcelInput" accept=".xlsx, .xls" style="display:none;">
+            <button id="downloadExcelBtn">تحميل Excel</button>
+            <button id="clearListBtn">مسح القائمة</button>
+      </div>
+      <table id="drugTable">
+            <thead>
+                  <tr>
+                <th>رقم الصنف</th>
+                <th>اسم الدواء</th>
+                <th>الوحدة</th>
+                <th>السعر</th>
+                <th>تحرير</th>
+                <th>حذف</th>
+            </tr>
+            </thead>
+            <tbody id="drugTableBody"></tbody>
+      </table>
+      <div id="powered">Powered by: Abdelaziz Mohammed</div>
+</div>
+<div id="popup">✅ تم تحديث قاعدة الأدوية بنجاح</div>
+
+<div id="scrollTopBtn" class="scroll-btn" onclick="scrollToTop()">
+  <i class='bx bxs-up-arrow'></i>
+</div>
+<div id="scrollBottomBtn" class="scroll-btn" onclick="scrollToBottom()">
+  <i class='bx bxs-down-arrow'></i>
+</div>
+<script>
+    
+    /* ===== كود فصل الدفاتر (مُضاف) ===== */
+function getBookId() {
+    const urlParams = new URLSearchParams(window.location.search);
+    // نستخدم 'A' كافتراضي في حال فتح الصفحة مباشرة دون المرور بالصفحة الرئيسية للدفتر
+    return urlParams.get('book') || 'A'; 
+}
+const BOOK_ID = getBookId();
+const BOOK_PREFIX = BOOK_ID + '_'; 
+
+// تحديث عنوان الصفحة للإشارة إلى الدفتر الحالي
+document.title = document.title + ' (دفتر ' + BOOK_ID + ')';
+
+// تعديل رابط العودة للصفحة الرئيسية (Home Icon) ليعود لصفحة الدفتر A, B, أو C
+function goHome() {
+    // العودة إلى صفحة الدفتر المحددة
+    window.location.href = `book_${BOOK_ID.toLowerCase()}.html`; 
+}
+document.getElementById('homeIcon').onclick = goHome;
+/* ===== كود فصل الدفاتر - ينتهي هنا ===== */
+
+
+
+// 🌟 تغيير طريقة تخزين البيانات: الآن نخزن كائنات { index: '', name: '...', unit: '', price: '' }
+// **تم التعديل هنا لربط القائمة بالبادئة BOOK_PREFIX**
+let drugs = JSON.parse(localStorage.getItem(BOOK_PREFIX + 'drugList')) || [
+    { index: "001", name: "Ateno 50", unit: "شريط", price: "15.50" },
+    { index: "002", name: "anafranil 25", unit: "قرص", price: "22.00" },
+    { index: "003", name: "aldactone 25 mg", unit: "شريط", price: "18.75" },
+    { index: "004", name: "aldactone 100 mg", unit: "قرص", price: "35.00" },
+    { index: "005", name: "aldomet", unit: "شريط", price: "12.00" },
+];
+
+const tableBody = document.getElementById('drugTableBody');
+const popup = document.getElementById("popup");
+// 🌟 متغيرات الحقول الجديدة
+const indexInput = document.getElementById('newDrugIndexInput');
+const drugInput = document.getElementById('newDrugInput');
+const unitInput = document.getElementById('newDrugUnitInput');
+const priceInput = document.getElementById('newDrugPriceInput');
+
+function showPopup(msg="✅ تم تحديث قاعدة الأدوية بنجاح"){
+    popup.innerText = msg;
+    popup.style.display="block";
+    setTimeout(()=> popup.style.display="none", 2000);
+}
+
+// عرض الجدول (مُعدَّلة للأعمدة الجديدة)
+function renderTable() {
+    tableBody.innerHTML = '';
+    drugs.forEach((drugObj, index)=>{
+        const tr = document.createElement('tr');
+
+        // 🌟 عمود رقم الصنف
+        const indexTd = document.createElement('td');
+        indexTd.innerText = drugObj.index || '';
+        
+        // عمود اسم الدواء
+        const nameTd = document.createElement('td');
+        nameTd.innerText = drugObj.name;
+
+        // 🌟 عمود الوحدة
+        const unitTd = document.createElement('td');
+        unitTd.innerText = drugObj.unit || '';
+
+        // عمود السعر
+        const priceTd = document.createElement('td');
+        priceTd.innerText = drugObj.price;
+
+        const editTd = document.createElement('td');
+        const editBtn = document.createElement('button');
+        editBtn.innerText = 'تعديل';
+        editBtn.classList.add('actionBtn','editBtn');
+        editBtn.onclick = () => editDrug(index);
+        editTd.appendChild(editBtn);
+
+        const deleteTd = document.createElement('td');
+        const deleteBtn = document.createElement('button');
+        deleteBtn.innerText = 'حذف';
+        deleteBtn.classList.add('actionBtn','deleteBtn');
+        deleteBtn.onclick = () => deleteDrug(index);
+        deleteTd.appendChild(deleteBtn);
+        
+        // 🌟 ترتيب الأعمدة
+        tr.appendChild(indexTd);
+        tr.appendChild(nameTd);
+        tr.appendChild(unitTd);
+        tr.appendChild(priceTd);
+        tr.appendChild(editTd);
+        tr.appendChild(deleteTd);
+
+        tableBody.appendChild(tr);
+    });
+    // **تم التعديل هنا لربط الحفظ بالبادئة BOOK_PREFIX**
+    localStorage.setItem(BOOK_PREFIX + 'drugList', JSON.stringify(drugs));
+    
+    updateScrollButtons();
+}
+
+// إضافة دواء جديد (مُعدَّلة للأعمدة الجديدة)
+function addDrug() {
+    const indexValue = indexInput.value.trim(); // 🌟 جديد
+    const nameValue = drugInput.value.trim();
+    const unitValue = unitInput.value.trim(); // 🌟 جديد
+    let priceValue = parseFloat(priceInput.value) || 0;
+
+    priceValue = priceValue.toFixed(2); 
+
+    if(nameValue === ''){
+        alert("يرجى إدخال اسم دواء!");
+        return;
+      }
+      
+    drugs.push({ index: indexValue, name: nameValue, unit: unitValue, price: priceValue });
+    
+    // مسح الحقول
+    indexInput.value = '';
+    drugInput.value = '';
+    unitInput.value = '';
+    priceInput.value = '';
+    
+    renderTable();
+    showPopup();
+}
+
+// تعديل دواء (مُعدَّلة للأعمدة الجديدة)
+function editDrug(index){
+    const currentDrug = drugs[index];
+    
+    const newIndex = prompt("قم بتعديل رقم الصنف:", currentDrug.index);
+    if(newIndex !== null){
+        drugs[index].index = newIndex.trim();
+    }
+    
+    const newName = prompt("قم بتعديل اسم الدواء:", currentDrug.name);
+    if(newName && newName.trim()!==''){
+        drugs[index].name = newName.trim();
+    }
+    
+    const newUnit = prompt("قم بتعديل الوحدة:", currentDrug.unit);
+    if(newUnit !== null){
+        drugs[index].unit = newUnit.trim();
+    }
+
+    const newPrice = prompt("قم بتعديل سعر الدواء:", currentDrug.price);
+    if(newPrice !== null && newPrice.trim() !== ''){
+        let price = parseFloat(newPrice.trim()) || 0;
+        drugs[index].price = price.toFixed(2);
+    }
+
+    // نضمن التحديث إذا تم تعديل أي شيء
+    if(newIndex !== null || (newName && newName.trim()!=='') || newUnit !== null || newPrice !== null){
+        renderTable();
+        showPopup();
+    }
+}
+
+// حذف دواء
+function deleteDrug(index){
+    if(confirm("هل أنت متأكد من حذف هذا الدواء؟")){
+        drugs.splice(index,1);
+        renderTable();
+        showPopup();
+    }
+}
+
+// مسح القائمة بالكامل
+document.getElementById('clearListBtn').addEventListener('click', ()=>{
+    if(confirm("هل أنت متأكد من مسح جميع الأدوية؟")){
+        drugs = [];
+        // **تم التعديل هنا لربط المسح بالبادئة BOOK_PREFIX**
+        localStorage.removeItem(BOOK_PREFIX + 'drugList');
+        renderTable();
+        showPopup('✅ تم مسح القائمة بنجاح');
+    }
+});
+
+// الانتقال للصفحة الرئيسية
+/*
+ملاحظة: تم حذف دالة goHome القديمة (window.location.href="index.html";)
+وتم الاعتماد على دالة goHome الجديدة المعرفة في بداية السكربت 
+(window.location.href = `book_${BOOK_ID.toLowerCase()}.html`;)
+*/
+
+// رفع وتحميل Excel
+const uploadExcelBtn = document.getElementById('uploadExcelBtn');
+const uploadExcelInput = document.getElementById('uploadExcelInput');
+const downloadExcelBtn = document.getElementById('downloadExcelBtn');
+
+uploadExcelBtn.addEventListener('click', ()=>uploadExcelInput.click());
+
+// 🌟 تعديل منطق الاستيراد من Excel لدعم الأعمدة الأربعة
+uploadExcelInput.addEventListener('change', (e)=>{
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = function(evt){
+        const data = evt.target.result;
+        const workbook = XLSX.read(data, {type:'binary'});
+        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+        // الاستيراد مع العناوين لسهولة قراءة البيانات
+        const sheetData = XLSX.utils.sheet_to_json(firstSheet, {header:1}); 
+
+        if(sheetData.length<2){ alert('الملف فارغ'); return; }
+
+        drugs = [];
+        sheetData.forEach((row,index)=>{
+            if(index===0) return; // تجاهل العنوان
+            
+            const drugIndex = row[0] !== undefined ? String(row[0]).trim() : ''; // 🌟 رقم الصنف
+            const drugName = row[1] !== undefined ? String(row[1]).trim() : ''; // اسم الدواء (قد يكون في عمود مختلف الآن)
+            const drugUnit = row[2] !== undefined ? String(row[2]).trim() : ''; // 🌟 الوحدة
+            const drugPrice = row[3] !== undefined ? String(row[3]).trim() : '0.00'; // 🌟 السعر
+
+            if(drugName !== '') {
+                let price = parseFloat(drugPrice) || 0;
+                drugs.push({ 
+                    index: drugIndex, 
+                    name: drugName, 
+                    unit: drugUnit, 
+                    price: price.toFixed(2) 
+                });
+            }
+        });
+
+        // **تم التعديل هنا لربط الحفظ بعد الاستيراد بالبادئة BOOK_PREFIX**
+        localStorage.setItem(BOOK_PREFIX + 'drugList', JSON.stringify(drugs));
+        renderTable();
+        showPopup('✅ تم الاستيراد بنجاح');
+    };
+    reader.readAsBinaryString(file);
+});
+
+// 🌟 تعديل منطق تحميل Excel (يشمل الأعمدة الأربعة)
+downloadExcelBtn.addEventListener('click', ()=>{
+    if(drugs.length===0){ alert('لا يوجد أدوية للتحميل'); return; }
+
+    const dataForSheet = drugs.map(d => [d.index, d.name, d.unit, d.price]);
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.aoa_to_sheet([
+        ['رقم الصنف', 'اسم الدواء', 'الوحدة', 'السعر'], // رؤوس الأعمدة الجديدة
+        ...dataForSheet
+    ]);
+
+    XLSX.utils.book_append_sheet(wb, ws, 'قاعدة الأدوية');
+    XLSX.writeFile(wb, 'drug_list_detailed.xlsx');
+});
+
+
+// 🌟 دوال التمرير والتحديث 🌟
+
+const scrollTopBtn = document.getElementById('scrollTopBtn');
+const scrollBottomBtn = document.getElementById('scrollBottomBtn');
+
+function scrollToTop() {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function scrollToBottom() {
+    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+}
+
+// دالة تحديث حالة الأزرار بناءً على موضع التمرير
+function updateScrollButtons() {
+    const scrollTop = window.scrollY;
+    const scrollHeight = document.body.scrollHeight;
+    const clientHeight = window.innerHeight;
+
+    // زر الذهاب للأعلى يظهر عند التمرير للأسفل
+    scrollTopBtn.style.display = (scrollTop > 200) ? 'flex' : 'none';
+
+    // زر الذهاب للأسفل يختفي عند الوصول لنهاية الصفحة
+    scrollBottomBtn.style.display = (scrollTop + clientHeight >= scrollHeight - 5) ? 'none' : 'flex';
+}
+
+// ربط الدالة بحدث التمرير
+window.onscroll = updateScrollButtons;
+
+
+// 🌟 بدء العمل
+renderTable();
+</script>
+</body>
+</html>

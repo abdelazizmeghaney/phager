@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>الأجمالي</title>
+<link href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+<style>
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  margin: 5px;
+  background: linear-gradient(to right, #141E30, #243B55);
+  color: #fff;
+}
+#topRow { display:flex; align-items:center; margin-bottom:10px; }
+#homeIcon, #searchIcon { font-size:40px; color:#ff6f61; cursor:pointer; margin:5px; transition:0.3s; }
+#homeIcon:hover, #searchIcon:hover { transform:scale(1.2); }
+#searchInput { display:none; padding:6px 10px; margin-right:10px; border-radius:5px; border:1px solid #00509e; width:250px; }
+button {
+  padding:10px 20px; font-size:16px; border:none; border-radius:10px; cursor:pointer; font-weight:bold; margin:5px; transition:0.3s;
+}
+button:hover { transform: scale(1.05); }
+#excelBtn{background-color:#007bff;color:#fff;}
+#savePNGBtn{background-color:#28a745;color:#fff;}
+#filterNegBtn{background-color:#dc3545;color:#fff;}
+#filterLowBtn{background-color:#ffa500;color:#fff;}
+#printBtn{background-color:#17a2b8;color:#fff;}
+#tableContainer{overflow-x:auto; margin-top:10px;}
+table{width:100%; border-collapse:collapse; table-layout:auto;}
+th,td{text-align:center; padding:10px; border:1px solid #00509e; font-weight:bold; background-color:#e6f0ff; color:#000;}
+th{background-color:#00509e; color:#fff; position:sticky; top:0; z-index:2;}
+td.editing{background-color:#b3ffb3;}
+td.negative{background-color:#ff9999;}
+td.zero{background-color:#ffa500;}
+td.negativeActual{background-color:#ff4d4d;}
+td.zeroActual{background-color:#28a745;}
+td.actions {display:flex; justify-content:center; gap:5px;}
+.actions i{cursor:pointer; transition:0.3s;}
+.actions i:hover{transform:scale(1.2);}
+.actions .plus{color:#28a745;}
+.actions .minus{color:#007bff;}
+#powered{font-size:14px;text-align:center;margin-top:10px;color:#fff;}
+.scroll-btn {
+  position: fixed; right:20px; width:50px; height:50px; background:#00509e; color:#fff; border-radius:50%; display:flex; justify-content:center; align-items:center; cursor:pointer; font-size:24px; box-shadow:0 4px 12px rgba(0,0,0,0.3); transition:0.3s; z-index:999;
+}
+#scrollTopBtn{bottom:80px; display:none;}
+#scrollBottomBtn{bottom:20px; display:flex;}
+.scroll-btn:hover{transform:scale(1.2);}
+@media print {
+  body * { visibility:hidden; }
+  #tableContainer, #tableContainer * { visibility:visible; }
+  #tableContainer { position:absolute; left:0; top:0; width:100%; }
+  body {-webkit-print-color-adjust:exact; print-color-adjust:exact; margin:5mm;}
+  table {width:100%; border-collapse:collapse;}
+  thead {display:table-header-group;}
+  tr {page-break-inside:avoid; page-break-after:auto;}
+  th, td {border:1px solid #00509e; padding:8px; text-align:center; font-weight:bold;}
+  td.negative { background-color:#ff9999 !important; }
+  td.zero { background-color:#ffa500 !important; }
+  td.negativeActual { background-color:#ff4d4d !important; }
+  td.zeroActual { background-color:#28a745 !important; }
+}
+</style>
+</head>
+<body>
+
+<div id="topRow">
+  <i id="homeIcon" class='bx bxs-home' onclick="goHome()"></i>
+  <i id="searchIcon" class='bx bx-search' onclick="toggleSearch()"></i>
+  <input type="text" id="searchInput" placeholder="بحث باسم الدواء..." oninput="searchDrug(this.value)">
+</div>
+
+<div style="text-align:center;">
+<button id="excelBtn" onclick="downloadXLSX()">تحميل Excel</button>
+<button id="savePNGBtn" onclick="savePNG()">حفظ كصورة</button>
+<button id="filterNegBtn" onclick="filterNegative()">الرصيد أقل من صفر</button>
+<button id="filterLowBtn" onclick="filterLow()">الرصيد الحرج</button>
+<button id="printBtn" onclick="printPage()">طباعة الجدول</button>
+</div>
+
+<div id="tableContainer">
+<table id="summaryTable">
+  <thead>
+    <tr>
+      <th>م</th>
+      <th>اسم الدواء</th>
+      <th>الرصيد الدفتري <i class='bx bxs-trash' onclick="clearColumn(2)"></i></th>
+      <th>المنصرف الشهري</th>
+      <th>الرصيد الفعلي</th>
+      <th>الجرد <i class='bx bxs-trash' onclick="clearColumn(5)"></i></th>
+      <th>العجز / الزيادة</th>
+    </tr>
+  </thead>
+  <tbody></tbody>
+</table>
+</div>
+
+<div id="powered">Powered by: Abdelaziz Mohamed</div>
+<div id="popup" style="display:none;position:fixed;bottom:30px;background:#28a745;color:white;padding:10px 20px;border-radius:10px;z-index:999;">✅ تم تحديث البيانات</div>
+<div id="scrollTopBtn" class="scroll-btn" onclick="scrollToTop()"><i class='bx bxs-up-arrow'></i></div>
+<div id="scrollBottomBtn" class="scroll-btn" onclick="scrollToBottom()"><i class='bx bxs-down-arrow'></i></div>
+
+<script>
+// ==========================================================
+/* ===== كود فصل الدفاتر (مُضاف) ===== */
+function getBookId() {
+    const urlParams = new URLSearchParams(window.location.search);
+    // نستخدم 'A' كافتراضي في حال فتح الصفحة مباشرة دون المرور بالصفحة الرئيسية للدفتر
+    return urlParams.get('book') || 'A'; 
+}
+const BOOK_ID = getBookId();
+const BOOK_PREFIX = BOOK_ID + '_'; 
+
+// تحديث عنوان الصفحة للإشارة إلى الدفتر الحالي
+document.title = document.title + ' (دفتر ' + BOOK_ID + ')';
+
+function goHome() {
+    // العودة إلى صفحة الدفتر المحددة
+    window.location.href = `book_${BOOK_ID.toLowerCase()}.html`; 
+}
+/* ===== كود فصل الدفاتر - ينتهي هنا ===== */
+// ==========================================================
+
+
+// 🌟 ملاحظة: drugs الآن هي مصفوفة من كائنات {name: "...", price: "..."}
+// ** تم تعديل مفاتيح localStorage لإضافة البادئة BOOK_PREFIX **
+let drugs = JSON.parse(localStorage.getItem(BOOK_PREFIX + 'drugList')) || [];
+let monthlyData = JSON.parse(localStorage.getItem(BOOK_PREFIX + 'monthlyData')) || {};
+let savedData = JSON.parse(localStorage.getItem(BOOK_PREFIX + 'summaryData')) || {};
+const tableBody = document.querySelector("#summaryTable tbody");
+let filterNegativeActive=false;
+let filterLowActive=false;
+
+function showPopup(msg){ const p=document.getElementById("popup"); p.innerText=msg; p.style.display="block"; setTimeout(()=>p.style.display="none",2000); }
+
+// =====================
+// Build table (only drugs in current list) - مُعَدَّلة
+// =====================
+function buildTable(){
+    // ** جلب البيانات باستخدام البادئة **
+    drugs = JSON.parse(localStorage.getItem(BOOK_PREFIX + 'drugList')) || [];
+    savedData = JSON.parse(localStorage.getItem(BOOK_PREFIX + 'summaryData')) || {};
+
+    // 🌟 خطوة إضافية: استخراج الأسماء فقط من الكائنات الجديدة للتوافق مع savedData القديم
+    const drugNames = drugs.map(d => d.name);
+    
+    // حذف أي بيانات قديمة ليست موجودة في drugList
+    Object.keys(savedData).forEach(k => {
+        // نستخدم drugNames للبحث عن الأسماء
+        if(!drugNames.includes(savedData[k].name)) delete savedData[k];
+    });
+    // ** حفظ البيانات باستخدام البادئة **
+    localStorage.setItem(BOOK_PREFIX + 'summaryData', JSON.stringify(savedData));
+    tableBody.innerHTML='';
+
+    // 🌟 في التكرار، نستخدم d.name و نمرر d.name للبحث
+    drugs.forEach((d,i)=>{
+        const drugName = d.name; // 🌟 نحصل على اسم الدواء
+        
+        // نستخدم drugName للبحث في savedData
+        const key = Object.keys(savedData).find(k=>savedData[k].name===drugName);
+        const saved = key ? savedData[key] : {};
+        const tr=document.createElement('tr');
+        tr.dataset.key = key || i;
+        tr.innerHTML=`
+            <td>${i+1}</td>
+            <td style="text-align:right; direction:rtl;">
+                ${drugName}  <div class="actions">
+                    <i class='bx bx-plus plus' onclick="adjustStock(this,1)"></i>
+                    <i class='bx bx-minus minus' onclick="adjustStock(this,0)"></i>
+                </div>
+            </td>
+            <td contenteditable="true">${saved.rd||0}</td>
+            <td>${getMonthlyTotal(drugName)}</td> <td></td>
+            <td contenteditable="true">${saved.grd||0}</td>
+            <td></td>
+        `;
+        tableBody.appendChild(tr);
+    });
+
+    updateCalculated();
+}
+
+// =====================
+// باقي الدوال كما في النسخة السابقة (مع تحديث بسيط في دالة savedData)
+// =====================
+function getMonthlyTotal(drug){
+    let sum=0;
+    for(const key in monthlyData){
+        if(key.endsWith('-'+drug)) sum+=parseFloat(monthlyData[key])||0;
+    }
+    return sum;
+}
+
+function evalFormula(str,rowIndex){
+    try{
+        let expr = str.slice(1);
+        expr = expr.replace(/[A-Z][0-9]+/gi, (ref)=>{
+            const c = ref.charCodeAt(0)-65;
+            const r = parseInt(ref.slice(1))-1;
+            const targetTr = tableBody.rows[r];
+            if(!targetTr) return 0;
+            return parseFloat(targetTr.cells[c].innerText)||0;
+        });
+        return Function('"use strict";return ('+expr+')')();
+    } catch { return 0; }
+}
+
+function updateCalculated(){
+    tableBody.querySelectorAll("tr").forEach((tr,rowIndex)=>{
+        const key = tr.dataset.key;
+        const rdCell = tr.cells[2];
+        const grdCell = tr.cells[5];
+
+        const rdVal = rdCell.innerText.startsWith('=') ? evalFormula(rdCell.innerText,rowIndex) : parseFloat(rdCell.innerText)||0;
+        const grdVal = grdCell.innerText.startsWith('=') ? evalFormula(grdCell.innerText,rowIndex) : parseFloat(grdCell.innerText)||0;
+
+        const monthly = parseFloat(tr.cells[3].innerText)||0;
+        const actual = rdVal - monthly;
+        tr.cells[4].innerText = actual;
+
+        const diff = grdVal - actual;
+        tr.cells[6].innerText = diff;
+
+        tr.cells[4].classList.remove('negativeActual','zeroActual');
+        if(actual<0) tr.cells[4].classList.add('negativeActual');
+        else if(actual===0) tr.cells[4].classList.add('zeroActual');
+
+        tr.cells[6].classList.remove('negative','zero');
+        if(diff<0) tr.cells[6].classList.add('negative');
+        else if(diff===0) tr.cells[6].classList.add('zero');
+
+        // 🌟 التأكد من حفظ اسم الدواء بشكل صحيح
+        const drugName = tr.cells[1].innerText.split('\n')[0].trim();
+        savedData[key] = { 
+            name: drugName, 
+            rd: rdCell.innerText, 
+            grd: grdCell.innerText,
+            actual: actual
+        };
+    });
+    // ** حفظ البيانات باستخدام البادئة **
+    localStorage.setItem(BOOK_PREFIX + 'summaryData', JSON.stringify(savedData));
+}
+
+tableBody.addEventListener('input', function(e){
+    const td = e.target;
+    if(td.tagName !== 'TD') return;
+    const tr = td.parentElement;
+
+    if(td.cellIndex === 2 || td.cellIndex === 5){
+        const key = tr.dataset.key;
+        const rdVal = parseFloat(tr.cells[2].innerText)||0;
+        const monthly = parseFloat(tr.cells[3].innerText)||0;
+        const actual = rdVal - monthly;
+        
+        // 🌟 التأكد من حفظ اسم الدواء بشكل صحيح
+        const drugName = tr.cells[1].innerText.split('\n')[0].trim();
+
+        savedData[key] = {
+            name: drugName,
+            rd: tr.cells[2].innerText,
+            grd: tr.cells[5].innerText,
+            actual: actual
+        };
+        // ** حفظ البيانات باستخدام البادئة **
+        localStorage.setItem(BOOK_PREFIX + 'summaryData', JSON.stringify(savedData));
+    }
+
+    updateCalculated();
+});
+
+function adjustStock(icon,add){
+    const val=prompt("أدخل القيمة");
+    if(val===null) return;
+    const tr=icon.closest('tr');
+    const td=tr.cells[2];
+    let num=parseFloat(td.innerText)||0;
+    td.innerText=add ? num+parseFloat(val) : num-parseFloat(val);
+    updateCalculated();
+}
+
+function clearColumn(colIndex){
+    if(!confirm("هل أنت متأكد من مسح هذا العمود؟")) return;
+    if(!confirm("التأكيد الثاني: سيتم مسح جميع القيم")) return;
+    tableBody.querySelectorAll("tr").forEach(tr=>tr.cells[colIndex].innerText='');
+    updateCalculated();
+}
+
+function downloadXLSX(){
+    const wb=XLSX.utils.book_new();
+    const ws=XLSX.utils.table_to_sheet(document.getElementById('summaryTable'));
+    XLSX.utils.book_append_sheet(wb,ws,"Summary");
+    // ** تحديث اسم الملف **
+    XLSX.writeFile(wb,`الأجمالي_دفتر_${BOOK_ID}.xlsx`);
+}
+
+function savePNG(){
+    html2canvas(document.getElementById('summaryTable')).then(canvas=>{
+        const link=document.createElement('a');
+        link.href=canvas.toDataURL();
+        // ** تحديث اسم الملف **
+        link.download=`الأجمالي_دفتر_${BOOK_ID}.png`;
+        link.click();
+    });
+}
+
+function printPage(){ window.print(); }
+
+// =====================
+// الفلترة المحسنة
+// =====================
+function filterNegative(){
+    filterNegativeActive = !filterNegativeActive;
+    document.getElementById('filterNegBtn').innerText = filterNegativeActive ? 'إظهار كل الأدوية' : 'الرصيد أقل من صفر';
+    applyFilters();
+}
+
+function filterLow(){
+    filterLowActive = !filterLowActive;
+    document.getElementById('filterLowBtn').innerText = filterLowActive ? 'إظهار كل الأدوية' : 'الرصيد الحرج';
+    applyFilters();
+}
+
+function applyFilters(){
+    tableBody.querySelectorAll('tr').forEach(tr=>{
+        tr.style.display='table-row';
+        const actual = parseFloat(tr.cells[4].innerText) || 0;
+        if(filterNegativeActive && actual >= 0) tr.style.display='none';
+        if(filterLowActive && actual >= 200) tr.style.display='none'; // أي رصيد >= 200 يختفي
+    });
+}
+
+
+// =====================
+// البحث
+// =====================
+function toggleSearch(){
+    const inp=document.getElementById('searchInput');
+    inp.style.display=inp.style.display==='none'?'inline-block':'none';
+    if(inp.style.display==='inline-block') inp.focus();
+    else buildTable();
+}
+
+function searchDrug(value){
+    const val=value.trim().toLowerCase();
+    tableBody.querySelectorAll('tr').forEach(tr=>{
+        const name=tr.cells[1].innerText.toLowerCase();
+        tr.style.display=name.includes(val)?'table-row':'none';
+    });
+}
+
+// =====================
+// الأسهم و Enter
+// =====================
+document.addEventListener("keydown", (e) => {
+    const active = document.activeElement;
+    if (active && active.isContentEditable) {
+        if(e.key === "Enter"){
+            e.preventDefault();
+            const currentRow = active.closest("tr");
+            if (currentRow) {
+                const nextRow = currentRow.nextElementSibling;
+                if (nextRow) {
+                    const cells = nextRow.querySelectorAll("[contenteditable='true']");
+                    if (cells.length > 0) cells[0].focus();
+                }
+            }
+        } else if(["ArrowUp","ArrowDown"].includes(e.key)){
+            e.preventDefault();
+            const currentRow = active.closest("tr");
+            if (!currentRow) return;
+            const cells = Array.from(currentRow.querySelectorAll("[contenteditable='true']"));
+            const index = cells.indexOf(active);
+            let targetRow = e.key === "ArrowDown" ? currentRow.nextElementSibling : currentRow.previousElementSibling;
+            if (targetRow) {
+                const targetCells = targetRow.querySelectorAll("[contenteditable='true']");
+                if (targetCells[index]) targetCells[index].focus();
+            }
+        }
+    }
+});
+
+// =====================
+// البداية
+// =====================
+buildTable();
+
+// Scroll buttons
+const scrollTopBtn=document.getElementById('scrollTopBtn');
+const scrollBottomBtn=document.getElementById('scrollBottomBtn');
+function scrollToTop(){window.scrollTo({top:0,behavior:'smooth'});}
+function scrollToBottom(){window.scrollTo({top:document.body.scrollHeight,behavior:'smooth'});}
+window.onscroll=()=>{
+  const scrollTop=window.scrollY, scrollHeight=document.body.scrollHeight, clientHeight=window.innerHeight;
+  scrollTopBtn.style.display=(scrollTop>200)?'flex':'none';
+  scrollBottomBtn.style.display=(scrollTop+clientHeight>=scrollHeight-5)?'none':'flex';
+}
+</script>
+</body>
+</html>

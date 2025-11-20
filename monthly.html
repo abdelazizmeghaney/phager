@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>المنصرف الشهري</title>
+<link href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://html2canvas.hertzen.com/dist/html2canvas.min.js"></script>
+<style>
+body {  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;  background: linear-gradient(to right, #141E30, #243B55);  display: flex;  flex-direction: column;  align-items: center;  min-height: 100vh;  margin: 0;  padding: 10px;  color: #f0f4f8;  direction: ltr;}
+#homeIcon {  position: absolute;  top: 20px;  left: 20px;  font-size: 50px;  color: #ff6f61;  cursor: pointer;  transition: transform 0.3s ease;}
+#homeIcon:hover { transform: scale(1.2); }
+#container {  background-color: #fff;  padding: 10px;  border-radius: 10px;  width: 100%;  max-width: none;  box-shadow: 0 12px 25px rgba(0,0,0,0.3);  overflow-x: auto;}
+#pageTitle {  text-align: center;  font-weight: bold;  font-size: 28px;  color: #00509e;  margin-bottom: 15px;}
+#tableActions {  text-align: center;  margin-bottom: 15px;}
+button {  padding: 10px 18px;  font-size: 16px;  margin: 5px;  border: none;  border-radius: 8px;  cursor: pointer;  font-weight: bold;  transition: all 0.3s ease;}
+button:hover { transform: scale(1.05); }
+#downloadExcel { background-color: #007bff; color: #fff; }
+#printTable { background-color: #9933ff; color: #fff; }
+#savePNG { background-color: #28a745; color: #fff; }
+#clearTable { background-color: #dc3545; color: #fff; }
+#refreshBtn { background-color: #ffa500; color: #fff; }
+table {  border-collapse: collapse;  background-color: #fff;  width: 100%;  table-layout: auto;}
+th, td {  border: 1px solid #00509e;  padding: 10px;  text-align: center;  font-weight: bold;  white-space: nowrap;}
+thead th {  position: sticky;  top: 0;  background-color: #00509e;  color: #fff;  z-index: 3;}
+td:first-child {  position: sticky;  left: 0;  background-color: #f0f4f8;  z-index: 2;}
+td {  background-color: #e6f0ff;  color: #000;  cursor: pointer;}
+td.editing { background-color: #b3ffb3; }
+tfoot td {  background-color: #ffeb99;  font-weight: bold;}
+#popup {  display: none;  position: fixed;  bottom: 30px;  background: #28a745;  color: white;  padding: 12px 20px;  border-radius: 10px;  font-weight: bold;  box-shadow: 0 0 12px rgba(0,0,0,0.3);  animation: fadeInOut 2s ease forwards;}
+@keyframes fadeInOut {  0% {opacity: 0; transform: translateY(20px);}  10% {opacity: 1; transform: translateY(0);}  90% {opacity: 1;}  100% {opacity: 0; transform: translateY(20px);}}
+</style>
+</head>
+<body>
+<i id="homeIcon" class='bx bxs-home' onclick="goHome()"></i>
+<div id="container">
+    <div id="pageTitle">المنصرف الشهري للأدوية</div>
+    <div id="tableActions">
+        <button id="downloadExcel" onclick="downloadXLSX()">تحميل Excel</button>
+        <button id="printTable" onclick="printTable()">طباعة الجدول</button>
+        <button id="savePNG" onclick="savePNG()">حفظ كصورة PNG</button>
+        <button id="clearTable" onclick="clearTable()">مسح الجدول</button>
+        <button id="refreshBtn" onclick="loadMonthlyData()">تحديث البيانات</button>
+    </div>
+    <table id="monthlyTable">
+        <thead>
+            <tr id="headerRow">
+                <th>اليوم</th>
+            </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+        <tfoot>
+            <tr id="totalRow">
+                <td>المجموع</td>
+            </tr>
+        </tfoot>
+    </table>
+</div>
+<div id="popup">✅ تم تحديث البيانات بنجاح</div>
+<script>
+// ==========================================================
+/* ===== كود فصل الدفاتر (مُضاف) ===== */
+function getBookId() {
+    const urlParams = new URLSearchParams(window.location.search);
+    // نستخدم 'A' كافتراضي في حال فتح الصفحة مباشرة دون المرور بالصفحة الرئيسية للدفتر
+    return urlParams.get('book') || 'A'; 
+}
+const BOOK_ID = getBookId();
+const BOOK_PREFIX = BOOK_ID + '_'; 
+
+// تحديث عنوان الصفحة للإشارة إلى الدفتر الحالي
+document.title = document.title + ' (دفتر ' + BOOK_ID + ')';
+
+function goHome() {
+    // العودة إلى صفحة الدفتر المحددة
+    // نفترض وجود صفحات book_a.html, book_b.html إلخ.
+    window.location.href = `book_${BOOK_ID.toLowerCase()}.html`; 
+}
+/* ===== كود فصل الدفاتر - ينتهي هنا ===== */
+// ==========================================================
+
+
+// قاعدة الأدوية من صفحة قائمة الأدوية - الآن هي كائنات
+// ** تم تعديل مفتاح drugList **
+let drugs = JSON.parse(localStorage.getItem(BOOK_PREFIX + 'drugList')) || [];
+let originalValues = {};
+// ** تم تعديل مفتاح monthlyData **
+let savedData = JSON.parse(localStorage.getItem(BOOK_PREFIX + 'monthlyData')) || {};
+
+// عناصر الجدول
+const tableBody = document.getElementById('tableBody');
+const headerRow = document.getElementById('headerRow');
+const totalRow = document.getElementById('totalRow');
+const popup = document.getElementById('popup');
+
+// إنشاء رؤوس الأعمدة - مُعَدَّلة
+function createHeaders() {
+    headerRow.innerHTML = '<th>اليوم</th>';
+    totalRow.innerHTML = '<td>المجموع</td>';
+    
+    // 🌟 نستخدم drug.name لإنشاء رأس العمود
+    drugs.forEach((drug,index)=>{
+        let th = document.createElement('th');
+        th.innerText = drug.name; // 🌟 الوصول إلى خاصية .name
+        headerRow.appendChild(th);
+
+        let tdTotal = document.createElement('td');
+        tdTotal.innerText = '0';
+        totalRow.appendChild(tdTotal);
+    });
+}
+
+// إنشاء الصفوف
+function createRows() {
+    tableBody.innerHTML = '';
+    // الأيام من 26 إلى 31
+    for(let i=26;i<=31;i++) addDayRow(i);
+    // الأيام من 1 إلى 25
+    for(let i=1;i<=25;i++) addDayRow(i);
+}
+
+// إضافة صف يوم - مُعَدَّلة
+function addDayRow(day){
+    let tr = document.createElement('tr');
+    let dayTd = document.createElement('td');
+    dayTd.innerText = day;
+    tr.appendChild(dayTd);
+
+    // 🌟 نستخدم drug.name عند بناء المفتاح
+    drugs.forEach((drugObj,index)=>{
+        const drugName = drugObj.name; // 🌟 الوصول إلى خاصية .name
+        let td = document.createElement('td');
+        td.contentEditable = true;
+        
+        let key = `${day}-${drugName}`; // 🌟 بناء المفتاح الصحيح
+        
+        if(savedData[key]!==undefined){
+            td.innerText = savedData[key];
+            originalValues[key] = savedData[key];
+            if(td.innerText!=='') td.classList.add('editing');
+        } else originalValues[key] = '';
+
+        td.addEventListener('keydown', function(e){
+            const row = td.parentElement.rowIndex-1;
+            const col = td.cellIndex;
+            if(e.key==='Enter'){ e.preventDefault();
+                if(tableBody.rows[row+1]) tableBody.rows[row+1].cells[col].focus();
+            } else if(e.key==='ArrowRight'){ e.preventDefault();
+                if(td.nextElementSibling) td.nextElementSibling.focus();
+            } else if(e.key==='ArrowLeft'){ e.preventDefault();
+                if(td.previousElementSibling && td.cellIndex > 1) td.previousElementSibling.focus();
+            } else if(e.key==='ArrowDown'){ e.preventDefault();
+                if(tableBody.rows[row+1]) tableBody.rows[row+1].cells[col].focus();
+            } else if(e.key==='ArrowUp'){ e.preventDefault();
+                if(tableBody.rows[row-1]) tableBody.rows[row-1].cells[col].focus();
+            }
+        });
+
+        td.addEventListener('input', function(){
+            let val = td.innerText.trim();
+            if(val===''){ 
+                td.classList.remove('editing'); 
+                delete savedData[key]; // 🌟 يفضل حذف المفتاح إذا كان فارغًا
+                // ** حفظ البيانات باستخدام البادئة **
+                localStorage.setItem(BOOK_PREFIX + 'monthlyData', JSON.stringify(savedData)); 
+                updateTotals(); 
+                return; 
+            }
+            td.classList.toggle('editing', originalValues[key]!==val);
+            savedData[key] = val;
+            // ** حفظ البيانات باستخدام البادئة **
+            localStorage.setItem(BOOK_PREFIX + 'monthlyData', JSON.stringify(savedData));
+            updateTotals();
+        });
+        tr.appendChild(td);
+    });
+    tableBody.appendChild(tr);
+}
+
+// تحديث المجموع لكل عمود
+function updateTotals(){
+    const rows = tableBody.querySelectorAll('tr');
+    for(let col=1; col<=drugs.length; col++){
+        let sum=0;
+        rows.forEach((row,rowIndex)=>{
+            let val=row.cells[col].innerText.trim();
+            if(val==='') return;
+            sum+=parseFloat(val)||0;
+        });
+        totalRow.cells[col].innerText=sum;
+    }
+}
+
+// تحميل Excel
+function downloadXLSX(){
+    const wb = XLSX.utils.book_new();
+    const ws = XLSX.utils.table_to_sheet(document.getElementById('monthlyTable'));
+    XLSX.utils.book_append_sheet(wb, ws, "المنصرف الشهري");
+    XLSX.writeFile(wb, `المنصرف الشهري_دفتر_${BOOK_ID}.xlsx`);
+}
+
+// طباعة
+function printTable(){
+    const printWindow = window.open('', '', 'height=600,width=800');
+    printWindow.document.write('<html><head><title>الجدول</title></head><body>');
+    printWindow.document.write('<h2>المنصرف الشهري للأدوية - دفتر ' + BOOK_ID + '</h2>');
+    printWindow.document.write(document.getElementById('monthlyTable').outerHTML);
+    printWindow.document.write('</body></html>');
+    printWindow.document.close();
+    printWindow.print();
+}
+
+// حفظ PNG
+function savePNG(){
+    html2canvas(document.getElementById('monthlyTable')).then(canvas=>{
+        let link=document.createElement('a');
+        link.download=`المنصرف الشهري_دفتر_${BOOK_ID}.png`;
+        link.href=canvas.toDataURL();
+        link.click();
+    });
+}
+
+// مسح الجدول مع تأكيد
+function clearTable(){
+    if(!confirm("هل أنت متأكد؟")) return;
+    if(!confirm("تأكيد آخر: سيتم حذف جميع بيانات المنصرف الشهري لهذا الدفتر!")) return;
+
+    tableBody.querySelectorAll('tr').forEach(tr=>{
+        tr.querySelectorAll('td').forEach((td,i)=>{ 
+            if(i>0){ 
+                td.innerText=''; 
+                td.classList.remove('editing'); 
+            } 
+        });
+    });
+    savedData = {};
+    // ** حذف البيانات باستخدام البادئة **
+    localStorage.setItem(BOOK_PREFIX + 'monthlyData', JSON.stringify(savedData));
+    updateTotals();
+    
+    // عرض رسالة
+    popup.innerText = `✅ تم مسح البيانات بنجاح`;
+    popup.style.display='block';
+    setTimeout(()=> popup.style.display='none', 2500);
+}
+
+
+// تحميل وتحديث الجدول
+function loadMonthlyData(){
+    // ** جلب قائمة الأدوية باستخدام البادئة **
+    drugs = JSON.parse(localStorage.getItem(BOOK_PREFIX + 'drugList')) || []; 
+    // ** جلب بيانات المنصرف باستخدام البادئة **
+    savedData = JSON.parse(localStorage.getItem(BOOK_PREFIX + 'monthlyData')) || {};
+    
+    createHeaders();
+    createRows();
+    updateTotals();
+    
+    // عرض رسالة
+    popup.innerText = `✅ تم تحديث البيانات بنجاح`;
+    popup.style.display='block';
+    setTimeout(()=> popup.style.display='none', 2500);
+}
+
+// التحديث التلقائي عند تعديل localStorage في صفحة أخرى
+window.addEventListener('storage', function(event){
+    const drugListKey = BOOK_PREFIX + 'drugList';
+    const monthlyDataKey = BOOK_PREFIX + 'monthlyData';
+
+    // ** التفاعل مع مفاتيح الدفتر الحالي فقط **
+    if(event.key===monthlyDataKey || event.key===drugListKey){
+        loadMonthlyData();
+    }
+});
+
+// تهيئة الجدول عند التحميل
+loadMonthlyData();
+</script>
+</body>
+</html>

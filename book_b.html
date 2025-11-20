@@ -1,0 +1,187 @@
+
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>الصفحة الرئيسية</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/boxicons@2.1.4/css/boxicons.min.css">
+  <style>
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+    }
+    body {
+      font-family: "Cairo", sans-serif;
+      background: #141E30;
+      color: #f0f4f8;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      transition: all 0.5s ease;
+      opacity: 0;
+      transform: translateY(15px);
+      min-height: 100vh;
+      box-sizing: border-box;
+    }
+    body.loaded {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    .fade-out {
+      opacity: 0 !important;
+      transform: translateY(-15px);
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+    header {
+      font-size: 2.2em;
+      font-weight: bold;
+      margin-bottom: 30px;
+    }
+    /* 🌟 نمط أيقونة العودة للصفحة الرئيسية */
+    #homeIcon {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        font-size: 50px;
+        color: #ff6f61;
+        cursor: pointer;
+        transition: transform 0.3s ease;
+        z-index: 10;
+    }
+    #homeIcon:hover {
+        transform: scale(1.2);
+    }
+    /* ------------------------------------- */
+    .container {
+      display: flex;
+      gap: 40px;
+      flex-wrap: wrap;
+      justify-content: center;
+      width: 90%;
+      max-width: 1200px;
+    }
+    .card {
+      background: rgba(255,255,255,0.1);
+      flex: 1 1 200px;
+      max-width: 250px;
+      height: 180px;
+      border-radius: 20px;
+      box-shadow: 0 10px 25px rgba(0,0,0,0.15);
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      font-size: 1.3em;
+      font-weight: bold;
+      cursor: pointer;
+      transition: all 0.4s ease, box-shadow 0.4s ease;
+      position: relative;
+      overflow: hidden;
+    }
+    .card::before {
+      content: '';
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      background: linear-gradient(135deg, rgba(255,255,255,0.3), rgba(255,255,255,0));
+      top: -100%;
+      left: -100%;
+      transform: rotate(45deg);
+      transition: all 0.6s ease;
+    }
+    .card:hover::before {
+      top: 0;
+      left: 0;
+    }
+    .card:hover {
+      transform: translateY(-10px) scale(1.05);
+      box-shadow: 0 15px 30px rgba(0,0,0,0.25);
+    }
+    .card i {
+      font-size: 2em;
+      margin-bottom: 10px;
+      color: #4dabf7;
+      display: block;
+     }
+    footer {
+      margin-top: 30px;
+      font-weight: bold;
+      opacity: 0.8;
+    }
+    @media(max-width: 992px){
+      .card { flex: 1 1 180px; max-width: 220px; font-size: 1.2em; height: 160px; }
+      header { font-size: 2em; }
+    }
+    @media(max-width: 600px){
+      .container { flex-direction: column; gap: 20px; }
+      .card { width: 80%; max-width: 300px; height: 150px; font-size: 1.1em; }
+      header { font-size: 1.8em; margin-bottom: 20px; }
+    }
+  </style>
+</head>
+<body>
+  
+  <i id="homeIcon" class='bx bx-home' onclick="goHome()"></i>
+
+  <header> BOOK B نظام إدارة الأدوية 💊</header>
+  
+  <div class="container">
+            <div class="card" onclick="navigate('druglist.html')">
+      <i class='bx bx-list-ul'></i>
+      قائمة الأدوية
+    </div>
+    <div class="card" onclick="navigate('total.html')">
+      <i class='bx bx-pie-chart'></i>
+      الإجمالي
+    </div>
+    <div class="card" onclick="navigate('daily.html')">
+      <i class='bx bx-calendar-check'></i>
+      المنصرف اليومي
+    </div>
+    <div class="card" onclick="navigate('monthly.html')">
+      <i class='bx bx-calendar'></i>
+      المنصرف الشهري
+    </div>
+    <div class="card" onclick="navigate('add_order.html')">
+  <i class='bx bx-plus-circle'></i>
+  إضافة طلبية
+</div>
+<div class="card" onclick="navigate('monthly_report.html')">
+  <i class='bx bx-calendar-alt'></i>
+  بيان المنصرف الشهري
+</div>
+  </div>
+  
+  <footer>Powered by: Abdelaziz Mohammed</footer>
+  
+  <script>
+    window.addEventListener("load", ()=> document.body.classList.add("loaded"));
+    
+    const BOOK_ID = 'b'; // *** هذا هو المفتاح الفريد ***
+    
+    function navigate(page) {
+      document.body.classList.add('fade-out');
+      setTimeout(() => {
+        // نمرر الـ BOOK_ID كـ query parameter في الرابط
+        window.location.href = page + '?book=' + BOOK_ID;
+      }, 400);
+    }
+    
+    function goHome() {
+        document.body.classList.add('fade-out');
+        setTimeout(() => {
+            // 🌟 تم التعديل للإشارة إلى 'HOME.html' كصفحة رئيسية
+            window.location.href = 'HOME.html'; 
+        }, 400);
+    }
+    
+    // ... باقي دالة onload
+  </script>
+  <script src="https://unpkg.com/boxicons@2.1.4/dist/boxicons.js"></script>
+</body>
+</html>
